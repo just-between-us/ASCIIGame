@@ -8,10 +8,6 @@ body{
 button,input{font:inherit}
 #c{position:fixed;inset:0;display:block;width:100%;height:100%;cursor:crosshair;outline:none}
 #ui{
-    position:fixed;
-    left:14px;
-    bottom:12px;
-    z-index:20;
     display:flex;
     align-items:center;
     gap:10px;
@@ -21,25 +17,28 @@ button,input{font:inherit}
     background:#111e19;
     color:#e4efe7;
     cursor:pointer;
-    box-shadow:0 3px 14px #05090795;
 }
-#game-actions{
-    position:fixed;
-    z-index:20;
-    left:146px;
-    bottom:20px;
-    display:flex;
-    flex-wrap:wrap;
+#game-help{
+    --panel-line:#34483e;
+    width:min(390px,calc(100vw - 24px));
+    max-height:calc(100dvh - 24px);
+    padding:0;
+    border:1px solid #4e6759;
+    border-radius:12px;
+    background:#111b17;
+    color:#e7eee8;
+    box-shadow:0 14px 45px #020503a8;
+}
+#game-help::backdrop{background:#050a07b3}
+.help-shortcuts{
+    display:grid;
+    grid-template-columns:1fr auto;
     align-items:center;
-    gap:6px 13px;
-    max-width:calc(100vw - 160px);
-    color:#e4efe7;
-    font-size:12px;
-    text-shadow:0 1px 3px #020503;
-    pointer-events:none;
+    gap:10px 12px;
+    margin:0;
+    padding:15px;
 }
-#game-actions span{white-space:nowrap}
-#ui[aria-expanded="true"] + #game-actions{display:none}
+.help-shortcuts dd{margin:0;text-align:right}
 kbd{
     display:inline-grid;
     min-width:21px;
@@ -161,9 +160,8 @@ kbd{
     border-color:#8bb69b;
     background:#294839;
 }
-#ui:focus-visible,#editor-panel :focus-visible{outline:2px solid #c1e3cc;outline-offset:2px}
+#game-help :focus-visible,#editor-panel :focus-visible{outline:2px solid #c1e3cc;outline-offset:2px}
 @media (max-width:560px){
-    #game-actions{left:14px;bottom:56px;max-width:calc(100vw - 28px)}
     #editor-panel{top:auto;right:8px;bottom:8px;width:calc(100vw - 16px);max-height:min(610px,62dvh)}
     .editor-header,.editor-footer{padding:9px 12px}
     .editor-filters{padding:9px 12px}

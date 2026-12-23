@@ -8,12 +8,24 @@
 </head>
 <body>
   <canvas id="c" tabindex="-1"></canvas>
-  <button id="ui" type="button" aria-controls="editor-panel" aria-expanded="false">Редактор <kbd>E</kbd></button>
-  <div id="game-actions" aria-label="Действия персонажа">
-    <span><kbd>Shift</kbd> Бег</span>
-    <span><kbd>Пробел</kbd> Перекат</span>
-    <span><kbd>F</kbd> / <kbd>ЛКМ</kbd> Удар</span>
-  </div>
+  <dialog id="game-help" aria-labelledby="help-title">
+    <header class="editor-header">
+      <h2 id="help-title">Помощь</h2>
+      <form method="dialog">
+        <button class="editor-close" type="submit" aria-label="Закрыть помощь" autofocus>×</button>
+      </form>
+    </header>
+    <dl class="help-shortcuts">
+      <dt>Движение</dt><dd><kbd>WASD</kbd> / <kbd>↑↓←→</kbd></dd>
+      <dt>Бег</dt><dd><kbd>Shift</kbd> + движение</dd>
+      <dt>Перекат</dt><dd><kbd>Пробел</kbd></dd>
+      <dt>Удар</dt><dd><kbd>F</kbd> / <kbd>ЛКМ</kbd></dd>
+      <dt>Закрыть помощь</dt><dd><kbd>I</kbd> / <kbd>Esc</kbd></dd>
+    </dl>
+    <footer class="editor-footer">
+      <button id="ui" type="button" aria-controls="editor-panel" aria-expanded="false">Редактор <kbd>E</kbd></button>
+    </footer>
+  </dialog>
 
   <script src="js/core.js"></script>
   <script src="js/trees.js"></script>

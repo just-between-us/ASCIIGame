@@ -20,6 +20,7 @@ const EDITOR_CATALOG=[
 const EDITOR_TOOLS={0:{name:'Ластик'},...Object.fromEntries(EDITOR_CATALOG)};
 
 const editorToggle=document.getElementById('ui');
+const helpDialog=document.getElementById('game-help');
 const editorPanel=document.createElement('section');
 editorPanel.id='editor-panel';
 editorPanel.setAttribute('aria-labelledby','editor-title');
@@ -168,15 +169,31 @@ function setEditor(open){
  if(open){
   showCatalog();
   closeEditor.focus({preventScroll:true});
- }else editorToggle.focus({preventScroll:true});
+ }else cv.focus({preventScroll:true});
 }
 
-editorToggle.addEventListener('click',()=>setEditor(!edit));
+editorToggle.addEventListener('click',()=>{
+ helpDialog.close();
+ setEditor(!edit);
+});
 closeEditor.addEventListener('click',()=>setEditor(false));
 eraser.addEventListener('click',()=>selectTool(0,false));
 search.addEventListener('input',showCatalog);
 
 addEventListener('keydown',e=>{
+ if(e.code==='KeyI'&&e.target!==search&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+  if(!e.repeat){
+   if(helpDialog.open)helpDialog.close();
+   else{
+    held.clear();
+    requestedAction=null;
+    helpDialog.showModal();
+   }
+  }
+  e.preventDefault();
+  return;
+ }
+ if(helpDialog.open)return;
  if(e.code==='Escape'&&edit){
   if(e.target===search&&search.value){
    search.value='';
@@ -188,7 +205,6 @@ addEventListener('keydown',e=>{
  if(e.target===search||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.code==='KeyE'&&!e.repeat){
   setEditor(!edit);
-  if(!edit)cv.focus({preventScroll:true});
   e.preventDefault();
  }else if(!edit&&(e.code==='KeyF'||(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)))){
   if(!e.repeat)requestedAction=e.code==='Space'?'roll':'strike';
