@@ -11,7 +11,8 @@ function objectBlocks(o,x,y){
  return x>=o.x+left*scale&&x<=o.x+right*scale&&y<=o.y+1&&y>o.y-rise*scale-2;
 }
 const blocked=(x,y)=>map.objects.some(o=>objectBlocks(o,x,y));
-const free=(x,y)=>x>6&&x<W-6&&y>12&&y<H-1&&(!blocked(x,y)||blocked(hero.x,hero.y));
+const free=(x,y)=>x>6&&x<W-6&&y>12&&y<H-1&&
+ (currentArea!==TOWER_ROOF_AREA||towerRoofCanStand(x,y))&&(!blocked(x,y)||blocked(hero.x,hero.y));
 const key=(a,b)=>held.has(a)||held.has(b)?1:0;
 const ACTION_LENGTH={roll:.60,strike:.58};
 const STRIKE_CONTACT=ACTION_LENGTH.strike*.43;
@@ -86,6 +87,7 @@ function update(dt){
 // ================= КАДР =================
 function render(t,actor=hero){
  const scene=getScenery(),tile=scene.tile;
+ const towerRoof=currentArea===TOWER_ROOF_AREA;
  const lesson=activeLesson();
  updateLevelHUD(t,lesson);
  const knight=knightFrame(actor,scene);
@@ -99,6 +101,10 @@ function render(t,actor=hero){
  g.translate(-cam.x*CW,-cam.y*CH);
  g.scale(CW/tile,CH/tile);
  g.drawImage(scene.ground,0,0);
+ if(towerRoof){
+  drawTowerRoofFloor(t,tile);
+  drawTowerRoofLightning(t,tile);
+ }
  drawWater(t,scene,actor,knight);
  const shadow=(1-smoothRange(-1,1,knight.depth))*(1-actor.concealment*.78);
  if(shadow>0){
@@ -108,17 +114,22 @@ function render(t,actor=hero){
   g.fill();
  }
  g.drawImage(scene.objects.canvas,0,0);
- drawGrass(t,scene,actor);
+ if(!towerRoof)drawGrass(t,scene,actor);
  drawCamp(t,tile,scene.camp,actor);
- drawButterflies(t,tile);
+ if(!towerRoof)drawButterflies(t,tile);
  drawLessonMarker(t,tile,lesson);
+ if(towerRoof&&actor.y>TOWER_ROOF_RESONATOR.y)drawTowerRoofResonator(t,tile);
  drawForgeCanopies(t,tile,scene.camp,actor,true);
+ drawSmiths(t,tile,scene.camp,actor,true);
  g.restore();
  drawHero(actor,scene,knight);
- // Навес кузни и предпросмотр редактора рисуются поверх персонажа.
+ // Кузнец, навес и предпросмотр редактора учитывают глубину относительно героя.
  g.save();
  g.translate(-cam.x*CW,-cam.y*CH);
  g.scale(CW/tile,CH/tile);
+ if(towerRoof)drawTowerRoofForeground(t,tile,actor);
+ if(towerRoof&&actor.y<=TOWER_ROOF_RESONATOR.y)drawTowerRoofResonator(t,tile);
+ drawSmiths(t,tile,scene.camp,actor,false);
  drawForgeCanopies(t,tile,scene.camp,actor,false);
  drawObjectPreview(tile);
  g.restore();

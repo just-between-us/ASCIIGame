@@ -101,6 +101,491 @@ function towerBlocks(object,x,y){
  return dx>=-16.5&&dx<=16.5&&up>=-1.5&&up<=9;
 }
 
+function towerRoofCanStand(x,y){
+ const dx=(x-75)/56,dy=(y-46)/26;
+ if(dx*dx+dy*dy>.82**2)return false;
+ const resonatorX=(x-TOWER_ROOF_RESONATOR.x)/12.4;
+ const resonatorY=(y-(TOWER_ROOF_RESONATOR.y-.5))/5.2;
+ return resonatorX*resonatorX+resonatorY*resonatorY>=1;
+}
+
+let towerRoofSurface;
+const TOWER_ROOF_CENTER={x:75,y:46};
+const TOWER_ROOF_RADIUS={x:56,y:26};
+
+function drawRoofStaircase(context,tile){
+ const exit=TOWER_ROOF_EXIT;
+ const shaft=[
+  {text:' .----------. ',color:'#738073'},
+  {text:' |##########| ',color:'#8a9487'},
+  {text:' |#        #| ',color:'#56645a'},
+  {text:' |#  |  |  #| ',color:'#49584d'},
+  {text:' |#  |==|  #| ',color:'#667468'},
+  {text:' |#  |  |  #| ',color:'#455449'},
+  {text:' |##########| ',color:'#4d5b51'},
+  {text:' `----------` ',color:'#323f36'}
+ ];
+ context.save();
+ context.fillStyle='#211911';
+ context.fillRect((exit.x-4.5)*tile,(exit.y-3.85)*tile,tile*9,tile*7.7);
+ // Тёплая тень внутри шахты отделяет деревянную стремянку от каменного обрамления.
+ context.fillStyle='rgba(92,59,34,.58)';
+ context.fillRect((exit.x-1.55)*tile,(exit.y-1.28)*tile,tile*3.1,tile*3.62);
+ context.textAlign='center';
+ context.textBaseline='middle';
+ context.font='bold '+tile+'px monospace';
+ for(let row=0;row<shaft.length;row++){
+  const y=(exit.y-3.45+row*.98)*tile;
+  const text=shaft[row].text;
+  for(let column=0;column<text.length;column++){
+   const ch=text[column];
+   const ladder=(row===3||row===5)&&(column===5||column===8)||row===4&&column>=5&&column<=8;
+   context.fillStyle=ladder?(ch==='='?'#c1935e':'#936238'):shaft[row].color;
+   context.fillText(ch,exit.x*tile+(column-(text.length-1)/2)*tile*.6,y);
+  }
+ }
+ context.restore();
+ context.textAlign='start';
+ context.textBaseline='top';
+}
+
+function roofFenceGlyph(x,y,band){
+ const dx=(x+.5-TOWER_ROOF_CENTER.x)/TOWER_ROOF_RADIUS.x;
+ const dy=(y+.5-TOWER_ROOF_CENTER.y)/TOWER_ROOF_RADIUS.y;
+ const radius=Math.hypot(dx,dy),n=rnd(x*67+331,y*53+149);
+ if(band==='outer'?(radius<.965||radius>1.085):(radius<.825||radius>=.955))return;
+ const exit=TOWER_ROOF_EXIT;
+ if(band==='inner'&&Math.abs(x+.5-exit.x)<5.2&&y>exit.y-4&&y<exit.y+4)return;
+ const angle=Math.atan2(dy,dx);
+ const post=Math.floor((angle+Math.PI)*20)%5===0;
+ const localX=(x+.5-TOWER_ROOF_CENTER.x)*.58,localUp=(TOWER_ROOF_CENTER.y-y-.5)*.58;
+ const stone=towerStoneSample(localX,localUp,n,false);
+ const moss=n>.7||Math.sin(x*.34+y*.21)+Math.cos(y*.28-x*.17)>.9&&n>.34;
+ if(band==='outer')return {top:post?'#':stone.ch,body:moss?(n>.62?'*':'#'):n>.64?'#':'%',
+  color:moss?[83,119,72]:[104,115,105],post,radius};
+ return {top:moss?'*':n>.62?'#':':',body:moss?';':n>.55?':':'=',
+  color:moss?[91,128,76]:[91,104,94],radius};
+}
+
+function drawRoofFence(context,tile,front,band){
+ context.save();
+ context.textAlign='center';
+ context.textBaseline='middle';
+ context.font='bold '+tile*.8+'px monospace';
+ for(let y=18;y<75;y++)for(let x=16;x<134;x++){
+  if((y>TOWER_ROOF_CENTER.y)!==front)continue;
+  const sample=roofFenceGlyph(x,y,band);
+  if(!sample)continue;
+  const px=(x+.5)*tile,py=(y+.5)*tile;
+  context.fillStyle='rgb('+sample.color.join(',')+')';
+  if(band==='outer'){
+   context.fillStyle='rgba(34,43,37,.96)';
+   context.fillRect(px-tile*.53,py-tile*.03,tile*1.06,tile*.94);
+   context.fillStyle='rgba(63,74,64,.96)';
+   context.fillRect(px-tile*.53,py-tile*.97,tile*1.06,tile*.88);
+   context.fillStyle='rgb('+sample.color.join(',')+')';
+   context.fillText(sample.body,px,py+tile*.44);
+   context.fillStyle=sample.post?'#929b89':'#758176';
+   context.fillText(sample.top,px,py-tile*.48);
+   if(sample.post)context.fillText('=',px,py-tile*1.26);
+  }else{
+   context.fillStyle='rgba(35,47,39,.94)';
+   context.fillRect(px-tile*.53,py-tile*.08,tile*1.06,tile*.92);
+   context.fillStyle='rgba(57,69,59,.94)';
+   context.fillRect(px-tile*.53,py-tile*.88,tile*1.06,tile*.78);
+   context.fillStyle='rgb('+sample.color.join(',')+')';
+   context.fillText(sample.body,px,py+tile*.16);
+   context.fillStyle=sample.color[1]>115?'#78906b':'#67756b';
+   context.fillText(sample.top,px,py-tile*.38);
+  }
+ }
+ context.restore();
+}
+
+function drawTowerRoofClouds(t,tile){
+ const clouds=[
+  {x:8,y:11,scale:1.6,speed:.62,phase:.2,alpha:.62},
+  {x:82,y:23,scale:1.3,speed:-.46,phase:1.7,alpha:.55},
+  {x:137,y:8,scale:1.8,speed:.43,phase:3.1,alpha:.64},
+  {x:48,y:34,scale:1.18,speed:-.32,phase:4.5,alpha:.48}
+ ];
+ const art=[
+  '        .----.             ',
+  '    .--(      `-.          ',
+  ' .-(              )        ',
+  '  `---._______.--`          '
+ ];
+ const spans=[[8,20],[3,25],[0,28],[3,25]];
+ g.save();
+ g.globalCompositeOperation='screen';
+ g.textAlign='center';
+ g.textBaseline='middle';
+ const colors=['#f1f5f0','#ccd8ce','#e9f0e9','#a6b5a9'];
+ for(const cloud of clouds){
+  const width=art[1].length*.46*cloud.scale,span=W+width+6;
+  const x=((cloud.x+t*cloud.speed)%span+span)%span;
+  const y=cloud.y+Math.sin(t*.24+cloud.phase)*.52;
+  g.font='bold '+tile*.76*cloud.scale+'px monospace';
+  g.globalAlpha=cloud.alpha;
+  for(let row=0;row<art.length;row++){
+   const [start,end]=spans[row],charWidth=.46*cloud.scale;
+   g.fillStyle='rgba(235,243,236,.78)';
+   g.fillRect((x+(start-art[row].length/2)*charWidth)*tile,
+    (y+row*.78*cloud.scale)*tile,(end-start)*charWidth*tile,tile*.7*cloud.scale);
+   g.fillStyle=colors[row];
+   g.fillText(art[row],x*tile,(y+(row*.78+.35)*cloud.scale)*tile);
+  }
+ }
+ g.restore();
+}
+
+function drawTowerRoofLightning(t,tile){
+ const period=6.8,offset=4,elapsed=(t+offset)%period;
+ const strikeTimes=[0,.3,.68,1.06],strikeLength=.22;
+ let strike=-1,age=0;
+ for(let i=0;i<strikeTimes.length;i++)if(elapsed>=strikeTimes[i]&&elapsed<strikeTimes[i]+strikeLength){strike=i;age=elapsed-strikeTimes[i];break}
+ if(strike<0)return;
+ const event=Math.floor((t+offset)/period),envelope=Math.sin(age/strikeLength*Math.PI);
+ const seed=event*13+strike*37;
+ const baseX=TOWER_ROOF_RESONATOR.x+(rnd(seed+21,63)-.5)*3.2;
+ const baseY=TOWER_ROOF_RESONATOR.y-9.6*TOWER_RESONATOR_SCALE;
+ const skyY=-20-rnd(seed+49,17)*14;
+ const points=[{x:baseX,y:baseY}];
+ let x=baseX;
+ const count=14;
+ for(let i=1;i<=count;i++){
+  if(i<count)x+=(rnd(seed*17+i*23,79)-.5)*4.2;
+  points.push({x,y:baseY-(baseY-skyY)*i/count});
+ }
+ g.save();
+ g.globalCompositeOperation='screen';
+ g.globalAlpha=.24+.76*envelope;
+ g.textAlign='center';
+ g.textBaseline='middle';
+ g.font='bold '+tile*1.18+'px monospace';
+ for(let i=0;i<points.length-1;i++){
+  const a=points[i],b=points[i+1],dx=b.x-a.x,dy=b.y-a.y;
+  const steps=Math.ceil(Math.hypot(dx,dy)/.78),glyph=Math.abs(dx)<.42?'|':dx>0?'/':'\\';
+  for(let j=0;j<=steps;j++){
+   const k=j/steps,px=a.x+dx*k,py=a.y+dy*k;
+   g.fillStyle=(i+j+event)%3?'#8cdbd4':'#ecfff2';
+   g.fillText(glyph,px*tile,py*tile);
+  }
+  if((i===2||i===5)&&strike!==1){
+   const side=(i+strike)%2?-1:1;
+   for(let j=1;j<=3;j++){
+    g.fillStyle=j===1?'#a9e9df':'#6ebcb8';
+    g.fillText(side<0?'\\':'/',(b.x+side*j*.62)*tile,(b.y+j*.48)*tile);
+   }
+  }
+ }
+ g.fillStyle='#effff2';
+ g.fillText('*',baseX*tile,baseY*tile);
+ g.restore();
+}
+
+function makeTowerRoofSurface(tile){
+ const background=makeLayer(W*tile,H*tile),backdropContext=background.getContext('2d');
+ const canvas=makeLayer(W*tile,H*tile),context=canvas.getContext('2d');
+ const foregroundOuter=makeLayer(W*tile,H*tile),outerContext=foregroundOuter.getContext('2d');
+ const foregroundInner=makeLayer(W*tile,H*tile),innerContext=foregroundInner.getContext('2d');
+ const backdrop=backdropContext.createLinearGradient(0,0,0,canvas.height);
+ backdrop.addColorStop(0,'#2a3c31');
+ backdrop.addColorStop(.52,'#1b2c28');
+ backdrop.addColorStop(1,'#111d20');
+ backdropContext.fillStyle=backdrop;
+ backdropContext.fillRect(0,0,background.width,background.height);
+ backdropContext.textBaseline='top';
+ backdropContext.font='bold '+tile*.82+'px monospace';
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const n=rnd(x+901,y+613);
+  if(n>.986){
+   backdropContext.fillStyle=n>.996?'#687a61':'#385042';
+   backdropContext.fillText(n>.996?':':'.',x*tile,y*tile);
+  }
+ }
+
+ const {x:cx,y:cy}=TOWER_ROOF_CENTER,{x:rx,y:ry}=TOWER_ROOF_RADIUS;
+ const unit=tile/PROP_DETAIL;
+ context.font='bold '+unit*1.35+'px monospace';
+ // Внешняя цилиндрическая стена продолжается ниже переднего края крыши.
+ for(let y=cy;y<H;y++)for(let x=16;x<134;x++){
+  const samples=[];
+  for(let sy=0;sy<PROP_DETAIL;sy++)for(let sx=0;sx<PROP_DETAIL;sx++){
+   const px=x+(sx+.5)/PROP_DETAIL-.5,py=y+(sy+.5)/PROP_DETAIL-.5;
+   const dx=(px-cx)/rx;
+   if(Math.abs(dx)>1)continue;
+   const edgeY=cy+ry*Math.sqrt(Math.max(0,1-dx*dx));
+   if(py<edgeY)continue;
+   const drop=py-edgeY,n=rnd(px*59+417,py*31+227);
+   const stone=towerStoneSample(px-cx,-drop,n,false);
+   const band=Math.abs((drop+8)%16.5)<.22;
+   const moss=stone.color[1]>stone.color[0]+8;
+   const shade=.62+Math.max(0,1-Math.abs(dx))*.18;
+   samples.push({sx,sy,ch:band?'=':stone.ch,
+    color:moss?[66,99,65]:[91,101,93],light:stone.light*shade*(band?.86:1)});
+  }
+  if(samples.length)paintMaterialCell(context,samples,x*tile,y*tile,unit);
+ }
+ // Нижний срез башни: тёмная кладка под плитой читается по ASCII-камням.
+ for(let y=18;y<76;y++)for(let x=17;x<133;x++){
+  const samples=[];
+  for(let sy=0;sy<PROP_DETAIL;sy++)for(let sx=0;sx<PROP_DETAIL;sx++){
+   const px=x+(sx+.5)/PROP_DETAIL-.5,py=y+(sy+.5)/PROP_DETAIL-.5;
+   const dx=(px-cx)/rx,topDy=(py-cy)/ry,lowerDy=(py-cy-1.9)/ry;
+   const topR=Math.hypot(dx,topDy),lowerR=Math.hypot(dx,lowerDy);
+   if(py<=cy||topR<.99||lowerR>=1.015)continue;
+   const n=rnd(px*43+817,py*67+19);
+   const stone=towerStoneSample(px-cx,cy-py,n,true);
+   samples.push({sx,sy,ch:n>.72?'#':stone.ch,color:[76,86,78],light:.76+n*.12});
+  }
+  if(samples.length)paintMaterialCell(context,samples,x*tile,y*tile,unit);
+ }
+
+ // Верх платформы — цельная кладка со спокойными швами и мхом, прорисованная субячейками.
+ for(let y=19;y<74;y++)for(let x=18;x<132;x++){
+  const samples=[];
+  for(let sy=0;sy<PROP_DETAIL;sy++)for(let sx=0;sx<PROP_DETAIL;sx++){
+   const px=x+(sx+.5)/PROP_DETAIL-.5,py=y+(sy+.5)/PROP_DETAIL-.5;
+   const dx=(px-cx)/rx,dy=(py-cy)/ry,r=Math.hypot(dx,dy);
+   if(r>1.005)continue;
+   const n=rnd(px*31+711,py*47+29);
+   const row=Math.floor((py-cy+ry)/1.55),localX=(px-cx)+row%2*1.15;
+   const seam=(py-cy+ry-row*1.55)<.13||((localX+rx)%3.15)<.13;
+   const patch=Math.sin(px*.18+py*.08)+Math.cos(py*.21-px*.12);
+   const moss=!seam&&patch>.62&&n>.26;
+   const color=moss?[75,112,70]:r>.96?[92,103,94]:[104,114,105];
+   const ch=moss?(n>.8?'*':n>.5?';':':'):
+    seam?(n>.78?'|':':'):n>.78?'#':n>.48?'8':'%';
+   const light=seam?.58:.84+n*.19-(r>.96?.1:0);
+   samples.push({sx,sy,ch,color,light});
+  }
+  if(samples.length)paintMaterialCell(context,samples,x*tile,y*tile,unit);
+ }
+
+ drawRoofStaircase(context,tile);
+ drawRoofFence(context,tile,false,'outer');
+ drawRoofFence(context,tile,false,'inner');
+ drawRoofFence(outerContext,tile,true,'outer');
+ drawRoofFence(innerContext,tile,true,'inner');
+ return {background,canvas,foregroundOuter,foregroundInner};
+}
+
+function drawTowerRoofFloor(t,tile){
+ if(towerRoofSurface?.tile!==tile)towerRoofSurface={tile,...makeTowerRoofSurface(tile)};
+ g.drawImage(towerRoofSurface.background,0,0);
+ drawTowerRoofClouds(t,tile);
+ g.drawImage(towerRoofSurface.canvas,0,0);
+}
+
+function drawTowerRoofForeground(t,tile,actor){
+ const dx=(actor.x-TOWER_ROOF_CENTER.x)/TOWER_ROOF_RADIUS.x;
+ const frontEdge=TOWER_ROOF_CENTER.y+TOWER_ROOF_RADIUS.y*Math.sqrt(Math.max(0,1-dx*dx));
+ const behind=actor.y<frontEdge-1.5;
+ if(towerRoofSurface?.tile!==tile)towerRoofSurface={tile,...makeTowerRoofSurface(tile)};
+ g.save();
+ g.globalAlpha=.92;
+ g.drawImage(towerRoofSurface.foregroundOuter,0,0);
+ g.globalAlpha=behind?.38:.82;
+ g.drawImage(towerRoofSurface.foregroundInner,0,0);
+ g.restore();
+ drawTowerRoofExitMarker(t,tile);
+}
+
+function drawTowerRoofExitMarker(t,tile){
+ const x=TOWER_ROOF_EXIT.x*tile;
+ const bob=(.5-.5*Math.cos(t*3.6))*.72;
+ const y=(TOWER_ROOF_EXIT.y-5.15+bob)*tile;
+ g.save();
+ g.textAlign='center';
+ g.textBaseline='middle';
+ g.font='bold '+tile*1.12+'px monospace';
+ g.fillStyle='rgba(27,39,31,.82)';
+ g.fillText('|',x+tile*.08,y-tile*.82);
+ g.fillStyle='#b6d89d';
+ g.fillText('v',x,y);
+ g.restore();
+}
+
+const TOWER_RESONATOR_COS=Math.cos(34*Math.PI/180);
+const TOWER_RESONATOR_SIN=Math.sin(34*Math.PI/180);
+const TOWER_RESONATOR_RISE=.38;
+const TOWER_RESONATOR_SCALE=1.8;
+let towerResonatorSprite;
+
+function towerResonatorProject(x,up,z){
+ const sx=x*TOWER_RESONATOR_COS+z*TOWER_RESONATOR_SIN;
+ const deep=-x*TOWER_RESONATOR_SIN+z*TOWER_RESONATOR_COS;
+ return [sx,up+deep*TOWER_RESONATOR_RISE,deep];
+}
+
+function towerResonatorModel(){
+ const quads=[],ellipsoids=[],rise=TOWER_RESONATOR_RISE;
+ const projectFlat=point=>{
+  const q=towerResonatorProject(...point);
+  return [q[0],q[1]-rise*q[2],q[2]];
+ };
+ function plane(p,a,b,paint,shade=1,triangle=false){
+  const o=projectFlat(p);
+  const A=projectFlat(p.map((v,i)=>v+a[i])).map((v,i)=>v-o[i]);
+  const B=projectFlat(p.map((v,i)=>v+b[i])).map((v,i)=>v-o[i]);
+  quads.push({o,a:A,b:B,la:Math.hypot(...a),lb:Math.hypot(...b),paint,shade,triangle});
+ }
+ function box(x,up,z,w,h,d,paint,top=paint){
+  plane([x,up,z],[w,0,0],[0,h,0],paint,1);
+  plane([x+w,up,z],[0,0,d],[0,h,0],paint,.72);
+  plane([x,up,z+d],[w,0,0],[0,h,0],paint,.84);
+  plane([x,up+h,z],[w,0,0],[0,0,d],top,1.08);
+ }
+ function ellipsoid(center,radii,paint){
+  const q=towerResonatorProject(...center);
+  ellipsoids.push({c:[q[0],q[1]-rise*q[2],q[2]],r:radii,paint});
+ }
+ function triangle(a,b,c,paint,shade=1){
+  plane(a,b.map((v,i)=>v-a[i]),c.map((v,i)=>v-a[i]),paint,shade,true);
+ }
+
+ const stone=(n,light,x,y,z)=>{
+  const moss=n>.82||Math.sin(x*.71+z*.34)+Math.cos(y*.92-z*.43)>.96&&n>.42;
+  const color=moss?[76,111,70]:[110,119,108];
+  const seam=n<.18||Math.abs(Math.sin(x*1.4+y*.22))>.965;
+  return {ch:moss?(n>.67?'*':n>.37?';':':'):seam?':':n>.72?'#':n>.43?'8':'%',
+   color,light:.65+light*.48+(moss?.08:0)};
+ };
+ const iron=(u,v,n)=>({ch:n>.78?'#':Math.abs(u%1.8)<.28?'|':n>.36?'=':'+',
+  color:[113,130,129],light:.66+n*.42+v*.012});
+ const copper=(u,v,n)=>({ch:n>.76?'#':n>.42?'=':':',color:[133,102,67],light:.7+n*.32});
+
+ // Низкий двухъярусный каменный пьедестал с неодинаковыми блоками и мхом.
+ ellipsoid([0,.95,0],[6.8,.95,4.5],(n,l,x,y,z)=>stone(n,l,x*6.8,y*.95,z*4.5));
+ ellipsoid([0,1.62,0],[5.35,.5,3.55],(n,l,x,y,z)=>{
+  const sample=stone(n,l,x*5.35,y*.5,z*3.55);
+  if(Math.abs(y)>.7)return {...sample,ch:n>.6?'=':':',light:sample.light*.84};
+  return sample;
+ });
+ ellipsoid([0,2.02,0],[3.95,.26,2.65],(n,l,x,y,z)=>({
+  ch:Math.abs(y)>.65?'=':n>.68?'#':n>.38?'+':':',
+  color:[101,116,105],light:.7+l*.4
+ }));
+
+ // Кованая рама держит кристалл и связывает его с основанием.
+ for(const px of [-3.85,3.85])for(const pz of [-2.55,2.55])
+  box(px-.28,2.05,pz-.28,.56,4.45,.56,iron);
+ for(const pz of [-2.58,2.58]){
+  box(-4.12,6.16,pz-.25,1.2,.45,.5,iron,copper);
+  box(2.92,6.16,pz-.25,1.2,.45,.5,iron,copper);
+ }
+ for(const px of [-3.9,3.9])box(px-.2,2.1,-2.55,.4,.5,5.1,copper,iron);
+
+ // Огранённый резонансный кристалл: верхние и нижние треугольные грани имеют разный тон.
+ const ring=[[2.15,5.45,0],[0,5.45,1.62],[-2.15,5.45,0],[0,5.45,-1.62]];
+ const tip=[0,9.55,0],bottom=[0,2.8,0];
+ const facets=[
+  {color:[102,184,176],edge:[177,226,209],ch:'/'},
+  {color:[87,157,161],edge:[157,222,213],ch:'\\'},
+  {color:[117,196,176],edge:[190,237,211],ch:'/'},
+  {color:[76,143,150],edge:[147,213,211],ch:'\\'}
+ ];
+ for(let i=0;i<4;i++){
+  const next=(i+1)%4,facet=facets[i];
+  const paint=(upper)=>(u,v,n)=>{
+   const edge=u<.14||v<.14||u+v>.88;
+   const core=Math.abs(u-v)<.1&&u>.25&&u<.78;
+   return {ch:edge?facet.ch:core?'|':n>.75?'*':n>.43?'#':'.',
+    color:edge?facet.edge:facet.color,
+    light:(upper?.82:.66)+n*.42+(core?.15:0)};
+  };
+  triangle(ring[i],tip,ring[next],paint(true),i%2?.9:1.08);
+  triangle(bottom,ring[i],ring[next],paint(false),i%2?.72:.84);
+ }
+ // Узкий световой сердечник остаётся виден сквозь металлическую раму.
+ ellipsoid([0,5.75,0],[.34,2.35,.34],(n,l,x,y)=>({
+  ch:n>.76?'*':Math.abs(x)<.32?'|':'+',color:n>.7?[199,244,223]:[117,210,196],light:.86+l*.45
+ }));
+ return {quads,ellipsoids};
+}
+
+function towerResonatorHit(model,x,up,n){
+ let best=null,near=1e9;
+ const rise=TOWER_RESONATOR_RISE;
+ for(const q of model.quads){
+  const {o,a,b}=q;
+  const a1=a[0],a2=a[1]+rise*a[2],b1=b[0],b2=b[1]+rise*b[2];
+  const det=a1*b2-b1*a2;
+  if(Math.abs(det)<1e-6)continue;
+  const px=x-o[0],py=up-o[1]-rise*o[2];
+  const s=(px*b2-b1*py)/det,v=(a1*py-px*a2)/det;
+  if(s<0||v<0||s>1||v>1||(q.triangle&&s+v>1))continue;
+  const deep=o[2]+s*a[2]+v*b[2];
+  if(deep>=near)continue;
+  const sample=q.paint(s*q.la,v*q.lb,n);
+  if(sample){near=deep;best={...sample,light:sample.light*q.shade,deep};}
+ }
+ for(const {c,r,paint} of model.ellipsoids){
+  const ex=(x-c[0])/r[0],ey=(up-c[1])/r[1],ez=-c[2]/r[2],dy=-rise/r[1],dz=1/r[2];
+  const A=dy*dy+dz*dz,B=2*(ey*dy+ez*dz),C=ex*ex+ey*ey+ez*ez-1,d=B*B-4*A*C;
+  if(d<0)continue;
+  const deep=(-B-Math.sqrt(d))/(2*A);
+  if(deep>=near)continue;
+  const ny=ey+dy*deep,nz=ez+dz*deep;
+  const lit=clamp(.45-.4*ex+.5*ny-.3*nz,0,1);
+  near=deep;best={...paint(n,lit,ex,ny,nz),deep};
+ }
+ return best;
+}
+
+function makeTowerResonatorSprite(tile){
+ const width=22,height=14,top=14,canvas=makeLayer(width*tile,height*tile),context=canvas.getContext('2d');
+ const model=towerResonatorModel(),unit=tile/PROP_DETAIL;
+ context.font='bold '+unit*1.35+'px monospace';
+ context.textBaseline='top';
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const samples=[];
+  for(let sy=0;sy<PROP_DETAIL;sy++)for(let sx=0;sx<PROP_DETAIL;sx++){
+   const px=x-width/2+(sx+.5)/PROP_DETAIL;
+   const up=top-y-(sy+.5)/PROP_DETAIL;
+   const n=rnd(x*53+sx*17+311,y*71+sy*29+97);
+   const sample=towerResonatorHit(model,px,up,n);
+   if(sample)samples.push({sx,sy,...sample});
+  }
+  if(samples.length)paintMaterialCell(context,samples,x*tile,y*tile,unit);
+ }
+ return {tile,canvas,width,height};
+}
+
+function drawTowerRoofResonator(t,tile){
+ const x=TOWER_ROOF_RESONATOR.x*tile,feet=TOWER_ROOF_RESONATOR.y*tile;
+ if(towerResonatorSprite?.tile!==tile)towerResonatorSprite=makeTowerResonatorSprite(tile);
+ const scale=TOWER_RESONATOR_SCALE;
+ const pulse=.5+.5*Math.sin(t*1.8);
+ g.save();
+ g.globalCompositeOperation='screen';
+ const glowY=feet-tile*7.2*scale;
+ const glow=g.createRadialGradient(x,glowY,0,x,glowY,tile*(10+pulse*2)*scale);
+ glow.addColorStop(0,'rgba(118,205,206,.34)');
+ glow.addColorStop(.42,'rgba(78,157,164,.16)');
+ glow.addColorStop(1,'rgba(55,115,126,0)');
+ g.fillStyle=glow;
+ g.fillRect(x-tile*14*scale,feet-tile*19*scale,tile*28*scale,tile*20*scale);
+ g.restore();
+
+ const width=towerResonatorSprite.width*tile*scale,height=towerResonatorSprite.height*tile*scale;
+ g.drawImage(towerResonatorSprite.canvas,x-width/2,feet-height,width,height);
+ g.save();
+ g.textAlign='center';g.textBaseline='middle';
+ for(let i=0;i<5;i++){
+  const phase=(t*.42+i/5)%1,angle=phase*Math.PI*2;
+  const px=x+Math.cos(angle)*tile*(5.4+Math.sin(t*1.3+i)*.35)*scale;
+  const py=feet-tile*(5.3+Math.sin(angle)*2.5)*scale;
+  g.globalAlpha=.34+.52*pulse;
+  g.font='bold '+tile*(i%2?1.08:.72)*scale+'px monospace';
+  g.fillStyle=i%2?'#b5e5dc':'#74b9bc';
+  g.fillText(i%2?'+':'.',px,py);
+ }
+ g.globalAlpha=1;
+ g.restore();
+}
+
 function drawTowerEffects(t,tile,object){
  const x=object.x*tile,y=object.y*tile,pixel=tile/CW,glowX=x+pixel;
  const pulse=.5+.5*Math.sin(t*1.45+object.x*.2);

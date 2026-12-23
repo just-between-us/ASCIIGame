@@ -81,7 +81,7 @@ function paintObjects(tile,objects,canvas=makeLayer(W*tile,H*tile)){
 }
 
 function clearingAmount(x,y){
- const {x:cx,y:cy,rx,ry}=currentLevel.clearing;
+ const {x:cx,y:cy,rx,ry}=currentArea.clearing;
  const radial=((x-cx)/rx)**2+((y-cy)/ry)**2;
  return 1-smoothRange(.27,1.22,radial);
 }
@@ -217,13 +217,15 @@ function getScenery(){
  const objects=paintObjects(tile,ordered.filter(object=>object.t!==TARGET&&object.t!==CHEST));
  const camp=ordered.filter(object=>object.t===CAMPFIRE||object.t===TARGET||object.t===TORCH||object.t===CHEST||object.t===WELL||object.t===FORGE||object.t===BAKERY||object.t===TOWER);
  const cover=ordered.filter(object=>object.t===BUSH);
- const grass=paintGrass(tile,wet,objects);
+ const grass=currentArea===TOWER_ROOF_AREA?null:paintGrass(tile,wet,objects);
  const reflectedLand=makeLayer(ground.width,ground.height);
  const reflection=reflectedLand.getContext('2d');
  reflection.drawImage(ground,0,0);
  reflection.drawImage(objects.canvas,0,0);
- reflection.globalAlpha=.49;
- reflection.drawImage(grass.frames[2],0,0);
+ if(grass){
+  reflection.globalAlpha=.49;
+  reflection.drawImage(grass.frames[2],0,0);
+ }
  const waterLayer=paintWater(tile,wet,reflectedLand);
  scenery={tile,wet,objects,ground,grass,waterLayer,camp,cover};
  return scenery;

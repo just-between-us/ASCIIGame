@@ -82,10 +82,6 @@ function forgeHearth(x,up,n){                     // горн с вытяжко�
 
 function forgeAnvil(x,up,n){
  const steel=(ch,light)=>mat(ch,[168,182,196],light,1);
- // молот, прислонённый к колоде
- const hx=x-(19.2-(up-1)*.22);
- if(inBox(x,up,16.8,20.4,6,8))return steel(up>7.4?'=':'#',up>7.4?1.2:.85);
- if(up>=1&&up<6&&Math.abs(hx)<.36)return mat('/',[152,104,62],1.05,1);
  // наковальня: лицо, рог, талия, основание
  if(inBox(x,up,11.8,17.6,6,7.4))return steel(up>6.9?'=':'#',up>6.9?1.35:.9+n*.15);
  if(x>=9.2&&x<11.8&&up<=7.2&&up>=7.2-(x-9.2)*.45)return steel(x<10.2?'<':'=',1.15);
@@ -194,7 +190,7 @@ function forgeBlocks(o,x,y){
  const dx=x-o.x,up=o.y-y;
  return inBox(dx,up,-32,-2,-1,8)||inBox(dx,up,-2,31,6.5,9.5)||   // дом и задняя стена
   inBox(dx,up,-1,8,2.5,7)||inBox(dx,up,19,31,2.5,7)||            // горн и стойка
-  inBox(dx,up,11,18.5,0,2)||inBox(dx,up,20.5,26.5,-.5,1.2)||    // наковальня и бочка
+  inBox(dx,up,11,18.5,0,2)||inBox(dx,up,15.5,19,0,3)||inBox(dx,up,20.5,26.5,-.5,1.2)||    // наковальня и бочка
   inBox(dx,up,-2.5,0,-.8,.8)||inBox(dx,up,28.8,31,-.8,.8);       // столбы
 }
 

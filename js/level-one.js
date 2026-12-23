@@ -48,6 +48,24 @@ const SECOND_LEVEL={
   {x:33,y:31,count:3},{x:60,y:53,count:3},{x:91,y:34,count:3},{x:119,y:52,count:2}
  ]
 };
+const TOWER_ROOF_TORCHES=[
+ {t:TORCH,x:34,y:46,id:'tower-roof-torch-west'},
+ {t:TORCH,x:116,y:46,id:'tower-roof-torch-east'},
+ {t:TORCH,x:50,y:32,id:'tower-roof-torch-northwest'},
+ {t:TORCH,x:100,y:32,id:'tower-roof-torch-northeast'},
+ {t:TORCH,x:50,y:60,id:'tower-roof-torch-southwest'},
+ {t:TORCH,x:100,y:60,id:'tower-roof-torch-southeast'},
+ {t:TORCH,x:65,y:27,id:'tower-roof-torch-northwest-inner'},
+ {t:TORCH,x:87,y:27,id:'tower-roof-torch-northeast-inner'}
+];
+const TOWER_ROOF_AREA={
+ id:'tower-roof',parent:'sunlit-meadow',
+ spawn:{x:87,y:63,face:Math.PI},
+ clearing:{x:75,y:43,rx:120,ry:80},
+ butterflies:[],objects:TOWER_ROOF_TORCHES
+};
+const TOWER_ROOF_RESONATOR={x:75,y:47};
+const TOWER_ROOF_EXIT={x:77,y:25};
 const LEVELS=[FIRST_LEVEL,SECOND_LEVEL];
 
 function readLevelSave(key){
@@ -60,7 +78,12 @@ function writeLevelSave(key,value){
 
 const currentLevelId=readLevelSave('current-level');
 let currentLevel=LEVELS.find(level=>level.id===currentLevelId)||FIRST_LEVEL;
+const savedAreaId=readLevelSave('current-area');
+let currentArea=currentLevel.id===SECOND_LEVEL.id&&savedAreaId===TOWER_ROOF_AREA.id?
+ TOWER_ROOF_AREA:currentLevel;
 const levelMapKey=()=>`map:${currentLevel.id}`;
+const areaMapKey=(level=currentLevel,area=currentArea)=>
+ area.id===TOWER_ROOF_AREA.id?`map:${level.id}:${area.id}`:`map:${level.id}`;
 const levelProgressKey=()=>`progress:${currentLevel.id}`;
 
 function defaultWaterFor(level){
@@ -111,21 +134,43 @@ function readLevelMap(level){
  return {objects,water:waterTiles};
 }
 
-const map=readLevelMap(currentLevel);
-const water=new Set(map.water);
-const save=()=>writeLevelSave(levelMapKey(),{version:6,objects:map.objects,water:[...water]});
+function readAreaMap(level,area){
+ if(area.id!==TOWER_ROOF_AREA.id)return readLevelMap(level);
+ const saved=readLevelSave(areaMapKey(level,area));
+ const objects=Array.isArray(saved?.objects)?saved.objects.filter(o=>o&&Object.hasOwn(TYPES,o.t)):[];
+ const waterTiles=Array.isArray(saved?.water)?saved.water:[];
+ const version=Number(saved?.version)||0;
+ if(version<7){
+  for(const torch of area.objects??[]){
+   const alreadyPlaced=objects.some(object=>object.id===torch.id||
+    object.t===TORCH&&object.x===torch.x&&object.y===torch.y);
+   if(!alreadyPlaced)objects.push({...torch});
+  }
+  writeLevelSave(areaMapKey(level,area),{version:7,objects,water:waterTiles});
+ }
+ return {objects,water:waterTiles};
+}
 
-let initialHero={...currentLevel.spawn,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0,concealed:false,concealment:0};
+const map=readAreaMap(currentLevel,currentArea);
+const water=new Set(map.water);
+const save=()=>writeLevelSave(areaMapKey(),{version:currentArea===TOWER_ROOF_AREA?7:6,objects:map.objects,water:[...water]});
+
+let initialHero={...currentArea.spawn,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0,concealed:false,concealment:0};
 const hero={...initialHero};
 const savedProgress=readLevelSave(levelProgressKey());
 const openedChests=new Set(Array.isArray(savedProgress?.opened)?savedProgress.opened:[]);
 const lessonsDone=new Set(Array.isArray(savedProgress?.lessons)?savedProgress.lessons:[]);
+let towerRoofLoreIndex=Math.max(0,Math.min(5,Number(savedProgress?.towerLoreIndex)||0));
+const savedTowerRoofReturn=readLevelSave('tower-roof-return');
+let towerRoofReturn=Number.isFinite(Number(savedTowerRoofReturn?.x))&&Number.isFinite(Number(savedTowerRoofReturn?.y))?
+ {x:Number(savedTowerRoofReturn.x),y:Number(savedTowerRoofReturn.y),face:Number(savedTowerRoofReturn.face)||SECOND_LEVEL.spawn.face}:
+ {...SECOND_LEVEL.spawn};
 const savedInventory=readLevelSave('inventory');
 const inventory={coin:Math.max(0,Number(savedInventory?.coin??savedProgress?.inventory?.coin)||0)};
 let chestSerial=0,runDistance=0,shownLesson,shownCompleted=false,transitionInProgress=false;
 
 function saveProgress(){
- writeLevelSave(levelProgressKey(),{opened:[...openedChests],lessons:[...lessonsDone],inventory});
+ writeLevelSave(levelProgressKey(),{opened:[...openedChests],lessons:[...lessonsDone],inventory,towerLoreIndex:towerRoofLoreIndex});
  writeLevelSave('inventory',inventory);
 }
 
@@ -134,6 +179,7 @@ function resetLevelProgress(){
  lessonsDone.clear();
  for(const item of Object.keys(inventory))delete inventory[item];
  inventory.coin=0;
+ towerRoofLoreIndex=0;
  runDistance=0;
  shownLesson=undefined;
  shownCompleted=false;
@@ -145,8 +191,10 @@ function loadLevel(level){
  save();
  saveProgress();
  currentLevel=level;
+ currentArea=level;
  writeLevelSave('current-level',level.id);
- const levelMap=readLevelMap(level);
+ writeLevelSave('current-area',level.id);
+ const levelMap=readAreaMap(level,currentArea);
  map.objects.splice(0,map.objects.length,...levelMap.objects);
  map.water=levelMap.water;
  water.clear();
@@ -156,10 +204,29 @@ function loadLevel(level){
  for(const id of Array.isArray(progress?.opened)?progress.opened:[])openedChests.add(id);
  lessonsDone.clear();
  for(const id of Array.isArray(progress?.lessons)?progress.lessons:[])lessonsDone.add(id);
- initialHero={...level.spawn,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0,concealed:false,concealment:0};
+ towerRoofLoreIndex=Math.max(0,Math.min(5,Number(progress?.towerLoreIndex)||0));
+ initialHero={...currentArea.spawn,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0,concealed:false,concealment:0};
  runDistance=0;
  shownLesson=undefined;
  shownCompleted=false;
+ invalidateScenery();
+ resetLevelRuntime();
+ updateWallet();
+}
+
+function loadArea(area,spawn=area.spawn){
+ save();
+ saveProgress();
+ currentArea=area;
+ writeLevelSave('current-area',area.id);
+ const areaMap=readAreaMap(currentLevel,area);
+ map.objects.splice(0,map.objects.length,...areaMap.objects);
+ map.water=areaMap.water;
+ water.clear();
+ for(const cell of map.water)water.add(cell);
+ initialHero={...spawn,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0,concealed:false,concealment:0};
+ interactionMessage='';
+ interactionMessageUntil=0;
  invalidateScenery();
  resetLevelRuntime();
  updateWallet();
@@ -206,6 +273,7 @@ function nearbyForgeDoor(x,y){
 }
 
 function nearbyTowerDoor(x,y){
+ if(currentArea!==currentLevel)return null;
  let chosen=null,best=8;
  for(const object of map.objects){
   if(object.t!==TOWER)continue;
@@ -213,6 +281,16 @@ function nearbyTowerDoor(x,y){
   if(distance<best){best=distance;chosen=object}
  }
  return chosen;
+}
+
+function nearbyTowerResonator(x,y){
+ if(currentArea!==TOWER_ROOF_AREA)return false;
+ return Math.hypot(x-TOWER_ROOF_RESONATOR.x,(y-TOWER_ROOF_RESONATOR.y)*1.25)<15;
+}
+
+function nearbyTowerRoofExit(x,y){
+ if(currentArea!==TOWER_ROOF_AREA)return false;
+ return Math.hypot(x-TOWER_ROOF_EXIT.x,(y-TOWER_ROOF_EXIT.y)*1.25)<5.2;
 }
 
 const WELL_THOUGHTS=[
@@ -223,6 +301,22 @@ const WELL_THOUGHTS=[
  'Если там внизу данж, пусть хотя бы лестницу оставили.'
 ];
 let wellThoughtIndex=0;
+const TOWER_ROOF_THOUGHTS=[
+ 'С высоты видно несколько Очагов. Вокруг каждого держится светлый круг.',
+ 'Старые записи называют его белым шумом. Он перебивает шёпот НейроВируса.',
+ 'Пока частота ровная, трава внутри купола остаётся живой. За его краем всё сереет.',
+ 'Этот резонатор собирает сигнал башни и разносит его по периметру.',
+ 'Но сигнал сбивается: НейроВирус пытается переписать частоту катушек.',
+ 'Если одна катушка замолчит, защита даст трещину. Нужно будет проверить остальные.'
+];
+
+function inspectTowerResonator(){
+ const index=Math.min(towerRoofLoreIndex,TOWER_ROOF_THOUGHTS.length-1);
+ interactionMessage=TOWER_ROOF_THOUGHTS[index];
+ towerRoofLoreIndex=Math.min(TOWER_ROOF_THOUGHTS.length-1,towerRoofLoreIndex+1);
+ interactionMessageUntil=time+8;
+ saveProgress();
+}
 
 function openNearbyChest(){
  if(edit)return false;
@@ -240,6 +334,11 @@ function openNearbyChest(){
 function interactNearby(){
  if(openNearbyChest())return true;
  if(edit)return false;
+ if(currentArea===TOWER_ROOF_AREA){
+  if(nearbyTowerRoofExit(hero.x,hero.y)){startTowerRoofExit();return true}
+  if(nearbyTowerResonator(hero.x,hero.y)){inspectTowerResonator();return true}
+  return false;
+ }
  const well=nearbyWell(hero.x,hero.y);
  if(well){
   interactionMessage=WELL_THOUGHTS[wellThoughtIndex];
@@ -247,8 +346,9 @@ function interactNearby(){
   interactionMessageUntil=time+8;
   return true;
  }
- if(nearbyForgeDoor(hero.x,hero.y))interactionMessage='Внутренняя часть кузни появится позже.';
- else if(nearbyTowerDoor(hero.x,hero.y))interactionMessage='Вход в башню пока закрыт. Сигнал не пропускает внутрь.';
+ if(nearbySmith(hero.x,hero.y))interactionMessage=talkToSmith();
+ else if(nearbyForgeDoor(hero.x,hero.y))interactionMessage='Внутренняя часть кузни появится позже.';
+ else if(nearbyTowerDoor(hero.x,hero.y)){startTowerRoofEntry();return true}
  else return false;
  interactionMessageUntil=time+8;
  return true;
@@ -315,11 +415,13 @@ function updateLevelHUD(t,lesson){
  const helpOpen=helpDialog.open;
  const complete=isOnboardingComplete();
  guidePanel.hidden=!currentLevel.onboarding||edit||helpOpen||transitionInProgress;
- const chest=nearbyChest(hero.x,hero.y),well=nearbyWell(hero.x,hero.y),forgeDoor=nearbyForgeDoor(hero.x,hero.y),towerDoor=nearbyTowerDoor(hero.x,hero.y);
- interactPrompt.hidden=edit||helpOpen||transitionInProgress||(!chest&&!well&&!forgeDoor&&!towerDoor);
+ const chest=nearbyChest(hero.x,hero.y),well=nearbyWell(hero.x,hero.y),forgeDoor=nearbyForgeDoor(hero.x,hero.y),towerDoor=nearbyTowerDoor(hero.x,hero.y),smith=nearbySmith(hero.x,hero.y);
+ const roofResonator=nearbyTowerResonator(hero.x,hero.y),roofExit=nearbyTowerRoofExit(hero.x,hero.y);
+ interactPrompt.hidden=edit||helpOpen||transitionInProgress||(!chest&&!well&&!forgeDoor&&!towerDoor&&!smith&&!roofResonator&&!roofExit);
  if(!interactPrompt.hidden){
   interactAction.textContent=t<interactionMessageUntil?interactionMessage:
-   chest?'Открыть сундук':well?'Осмотреть колодец':forgeDoor?'Войти в кузню':'Войти в башню';
+   chest?'Открыть сундук':well?'Осмотреть колодец':smith?'Поговорить с кузнецом':forgeDoor?'Войти в кузню':
+   towerDoor?'Войти на крышу':roofResonator?'Осмотреть резонатор':'Спуститься по лестнице';
   if(t>=interactionMessageUntil)interactionMessage='';
  }
  if(shownLesson!==lesson||shownCompleted!==complete){
@@ -329,9 +431,8 @@ function updateLevelHUD(t,lesson){
  }
 }
 
-function startNextLevelTransition(){
+function startSceneTransition(changeScene){
  if(transitionInProgress)return true;
- if(currentLevel.id!==FIRST_LEVEL.id||!isOnboardingComplete())return false;
  transitionInProgress=true;
  const screen=document.getElementById('level-transition');
  screen.hidden=false;
@@ -340,7 +441,7 @@ function startNextLevelTransition(){
  const handleTransitionEnd=event=>{
   if(event.target!==screen||event.propertyName!=='opacity')return;
   if(screen.classList.contains('is-visible')){
-   loadLevel(SECOND_LEVEL);
+   changeScene();
    requestAnimationFrame(()=>screen.classList.remove('is-visible'));
   }else{
    screen.hidden=true;
@@ -351,6 +452,23 @@ function startNextLevelTransition(){
  screen.addEventListener('transitionend',handleTransitionEnd);
  requestAnimationFrame(()=>screen.classList.add('is-visible'));
  return true;
+}
+
+function startNextLevelTransition(){
+ if(currentLevel.id!==FIRST_LEVEL.id||!isOnboardingComplete())return false;
+ return startSceneTransition(()=>loadLevel(SECOND_LEVEL));
+}
+
+function startTowerRoofEntry(){
+ if(currentLevel.id!==SECOND_LEVEL.id||currentArea!==currentLevel)return false;
+ towerRoofReturn={x:hero.x,y:hero.y,face:hero.face};
+ writeLevelSave('tower-roof-return',towerRoofReturn);
+ return startSceneTransition(()=>loadArea(TOWER_ROOF_AREA));
+}
+
+function startTowerRoofExit(){
+ if(currentArea!==TOWER_ROOF_AREA)return false;
+ return startSceneTransition(()=>loadArea(currentLevel,towerRoofReturn));
 }
 
 function drawLessonMarker(t,tile,lesson){
@@ -401,7 +519,7 @@ function makeButterflyArt(tile){
 function drawButterflies(t,tile){
  if(butterflyArt?.tile!==tile)butterflyArt={tile,frames:makeButterflyArt(tile)};
  const {frames}=butterflyArt;
- for(const [group,patch] of currentLevel.butterflies.entries())for(let i=0;i<patch.count;i++){
+ for(const [group,patch] of currentArea.butterflies.entries())for(let i=0;i<patch.count;i++){
   const seed=group*19+i;
   const phase=t*(.72+rnd(seed,4)*.43)+rnd(seed,5)*Math.PI*2;
   const x=(patch.x+(rnd(seed,9)-.5)*12+Math.sin(phase)*2.5+Math.cos(phase*.47)*1.5)*tile;

@@ -41,7 +41,7 @@ button,input{font:inherit}
 #level-transition.is-visible{opacity:1;pointer-events:auto}
 @media (prefers-reduced-motion:reduce){#level-transition{transition-duration:1ms}}
 #coin-count{top:12px;right:12px;color:#f1d58a;font-variant-numeric:tabular-nums}
-#interact-prompt{left:50%;bottom:16px;translate:-50% 0;white-space:nowrap;z-index:1}
+#interact-prompt{left:50%;bottom:16px;translate:-50% 0;max-width:min(720px,calc(100vw - 24px));text-align:center;white-space:normal;z-index:1}
 #stealth-status{
     position:fixed;
     bottom:16px;

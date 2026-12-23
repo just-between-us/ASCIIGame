@@ -24,6 +24,7 @@ function knightCells(){
  return cells;
 }
 const KNIGHT_WIDTH=COLS*KW,KNIGHT_HEIGHT=ROWS*KH;
+const KNIGHT_BASE_TILE=10;
 const knightColors=Array.from({length:256},(_,v)=>'rgb('+(v*.93|0)+','+(v*.97|0)+','+Math.min(255,v*1.1|0)+')');
 let knightSprite,knightMirror;
 
@@ -33,7 +34,7 @@ function knightFrame(actor,scene){
   knightMirror=makeLayer(KNIGHT_WIDTH,KNIGHT_HEIGHT);
  }
  const depth=sampleWaterDepth(scene.waterLayer.depth,actor.x,actor.y);
- const immersion=(5+smoothRange(0,20,depth)*58)*smoothRange(-.5,1.5,depth)*clamp(CH/8.4,.42,1.5);
+ const immersion=(5+smoothRange(0,20,depth)*58)*smoothRange(-.5,1.5,depth)*(CH/KNIGHT_BASE_TILE);
  const strike=poseKnight(actor);
  const context=knightSprite.getContext('2d');
  context.clearRect(0,0,KNIGHT_WIDTH,KNIGHT_HEIGHT);
@@ -77,7 +78,7 @@ function paintSwordTrail(context,progress){
 function drawKnightReflection(t,tile,actor,frame){
  const opacity=smoothRange(-10,.2,frame.depth)*(.50-smoothRange(3,24,frame.depth)*.19)*(1-actor.concealment*.78);
  if(opacity<.003)return;
- const scale=tile/CH,top=OY-frame.immersion;
+ const scale=tile/KNIGHT_BASE_TILE,top=OY-frame.immersion/(CH/KNIGHT_BASE_TILE);
  const x=actor.x*tile-OX*scale,y=actor.y*tile;
  g.save();
  g.translate(0,y);
@@ -98,11 +99,16 @@ function drawKnightReflection(t,tile,actor,frame){
 
 function drawHero(actor,scene,frame){
  const opacity=1-actor.concealment*.78;
- const x=(actor.x-cam.x)*CW-OX,y=(actor.y-cam.y)*CH-OY+frame.immersion;
- const visible=frame.immersion>.05?OY-frame.immersion:KNIGHT_HEIGHT;
+ const scaleX=CW/KNIGHT_BASE_TILE,scaleY=CH/KNIGHT_BASE_TILE;
+ const width=KNIGHT_WIDTH*scaleX;
+ const x=(actor.x-cam.x)*CW-OX*scaleX;
+ const sourceImmersion=frame.immersion/scaleY;
+ const y=(actor.y-cam.y)*CH-OY*scaleY+frame.immersion;
+ const visible=frame.immersion>.05?clamp(OY-sourceImmersion,0,KNIGHT_HEIGHT):KNIGHT_HEIGHT;
+ const visibleHeight=visible*scaleY;
  const hidden=new Path2D();
- const left=Math.max(0,Math.floor(x/CW+cam.x)),right=Math.min(W-1,Math.floor((x+KNIGHT_WIDTH)/CW+cam.x));
- const top=Math.max(0,Math.floor(y/CH+cam.y)),bottom=Math.min(H-1,Math.floor((y+visible)/CH+cam.y));
+ const left=Math.max(0,Math.floor(x/CW+cam.x)),right=Math.min(W-1,Math.floor((x+width)/CW+cam.x));
+ const top=Math.max(0,Math.floor(y/CH+cam.y)),bottom=Math.min(H-1,Math.floor((y+visibleHeight)/CH+cam.y));
  let occluded=false;
  for(let cy=top;cy<=bottom;cy++)for(let cx=left;cx<=right;cx++){
   if(scene.objects.front[cy*W+cx]<=actor.y+1)continue;
@@ -113,18 +119,18 @@ function drawHero(actor,scene,frame){
  g.globalAlpha=opacity;
  if(occluded){
   const exposed=new Path2D();
-  exposed.rect(x,y,KNIGHT_WIDTH,visible);
+  exposed.rect(x,y,width,visibleHeight);
   exposed.addPath(hidden);
   g.save();
   g.clip(exposed,'evenodd');
-  g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,KNIGHT_WIDTH,visible);
+  g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,width,visibleHeight);
   g.restore();
   g.save();
   g.clip(hidden);
   g.globalAlpha=.3*opacity;
-  g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,KNIGHT_WIDTH,visible);
+  g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,width,visibleHeight);
   g.restore();
- }else g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,KNIGHT_WIDTH,visible);
+ }else g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,width,visibleHeight);
  if(frame.immersion>.05){
   g.save();
   g.translate(-cam.x*CW,-cam.y*CH);
@@ -133,7 +139,7 @@ function drawHero(actor,scene,frame){
   g.setTransform(1,0,0,1,0,0);
   g.globalAlpha=.28*opacity*(1-smoothRange(1,26,frame.depth)*.7);
   const height=KNIGHT_HEIGHT-visible;
-  g.drawImage(knightMirror,0,visible,KNIGHT_WIDTH,height,x,y+visible,KNIGHT_WIDTH,height);
+  g.drawImage(knightMirror,0,visible,KNIGHT_WIDTH,height,x,y+visibleHeight,width,height*scaleY);
   g.restore();
  }
  g.restore();
