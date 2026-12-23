@@ -23,80 +23,99 @@ function knightCells(){
  }
  return cells;
 }
-const tone=v=>`rgb(${v*.93|0},${v*.97|0},${Math.min(255,v*1.1)|0})`;
+const KNIGHT_WIDTH=COLS*KW,KNIGHT_HEIGHT=ROWS*KH;
+const knightColors=Array.from({length:256},(_,v)=>'rgb('+(v*.93|0)+','+(v*.97|0)+','+Math.min(255,v*1.1|0)+')');
+let knightSprite,knightMirror;
 
-function drawHero(t){
- const cells=knightCells();
- const fx=(hero.x-cam.x)*CW,fy=(hero.y-cam.y)*CH,bx=fx-OX,by=fy-OY;
- const col=px=>Math.floor(px/CW+cam.x),row=py=>Math.floor(py/CH+cam.y);
- const shore={};
- const shoreY=x=>{ if(!(x in shore)){shore[x]=null;
-   for(let y=Math.floor(hero.y)-1;y<hero.y+18;y++)if(water.has(x+','+y)){shore[x]=(y-cam.y)*CH;break}}
-  return shore[x]};
- g.font='bold 6.5px monospace';
- // отражение в воде
- for(const c of cells){
-  const px=bx+c.i*KW,py=by+c.j*KH,x=col(px+KW/2),s=shoreY(x);
-  if(s===null)continue;
-  const my=2*s-py-KH;
-  if(!water.has(x+','+row(my)))continue;
-  const mx=px+Math.sin(t*2.5+my*.11)*2.5;
-  g.fillStyle='rgba(3,6,12,.65)';g.fillRect(mx,my,KW+.3,KH+.3);
-  g.fillStyle=`rgb(${c.v*.45|0},${c.v*.55|0},${c.v*.72+24|0})`;
-  g.fillText(c.ch==='/'?'\\':c.ch==='\\'?'/':c.ch,mx,my);
+function knightFrame(actor,scene){
+ if(!knightSprite){
+  knightSprite=makeLayer(KNIGHT_WIDTH,KNIGHT_HEIGHT);
+  knightMirror=makeLayer(KNIGHT_WIDTH,KNIGHT_HEIGHT);
  }
- drawShine(t);
- g.font='bold 6.5px monospace';
- // сам рыцарь
- for(const c of cells){
-  const px=bx+c.i*KW,py=by+c.j*KH,x=col(px+KW/2),y=row(py+KH/2);
-  g.globalAlpha=front[y*W+x]>hero.y+1?.3:1;          // за деревом виден только силуэт
-  if(py>fy-9&&rnd(c.i,c.j)>.6&&!water.has(x+','+y))continue;   // сапоги утопают в траве
-  if(c.n>=3){g.fillStyle=tone(c.v*.4);g.fillRect(px,py,KW+.3,KH+.3)}
-  g.fillStyle=tone(c.v*1.5+24);g.fillText(c.ch,px,py);
+ const depth=sampleWaterDepth(scene.waterLayer.depth,actor.x,actor.y);
+ const immersion=(5+smoothRange(0,20,depth)*58)*smoothRange(-.5,1.5,depth)*clamp(CH/8.4,.42,1.5);
+ poseKnight(actor.phase,actor.amp,actor.face);
+ const context=knightSprite.getContext('2d');
+ context.clearRect(0,0,KNIGHT_WIDTH,KNIGHT_HEIGHT);
+ context.font='bold 6.5px monospace';
+ context.textBaseline='top';
+ for(const c of knightCells()){
+  const x=c.i*KW,y=c.j*KH;
+  if(depth<-.5&&y>OY-9&&rnd(c.i,c.j)>.6)continue;
+  if(c.n>=3){
+   context.fillStyle=knightColors[clamp(c.v*.4|0,0,255)];
+   context.fillRect(x,y,KW+.3,KH+.3);
+  }
+  context.fillStyle=knightColors[clamp(c.v*1.5+24|0,0,255)];
+  context.fillText(c.ch,x,y);
  }
- g.globalAlpha=1;
+ const reflection=knightMirror.getContext('2d');
+ reflection.clearRect(0,0,KNIGHT_WIDTH,KNIGHT_HEIGHT);
+ reflection.drawImage(knightSprite,0,0);
+ reflection.globalCompositeOperation='source-atop';
+ reflection.fillStyle='rgba(70,116,146,.37)';
+ reflection.fillRect(0,0,KNIGHT_WIDTH,KNIGHT_HEIGHT);
+ reflection.globalCompositeOperation='source-over';
+ return {depth,immersion};
 }
 
-// ================= БЛЕСК ВОДЫ =================
-// Мелкая сетка (4 ячейки на клетку мира) поверх воды и отражения.
-const SHINE=1;             // яркость бликов: 0 выключить, 1.5 поярче
-const RIPPLES=true;        // круги на воде возле героя
-function drawShine(t){
- let ring=null;            // круги расходятся от ближайшей воды под героем
- if(RIPPLES)for(let y=hero.y|0;y<hero.y+10;y++)if(water.has((hero.x|0)+','+y)){
-  ring={x:(hero.x-cam.x)*CW,y:(y-cam.y)*CH+34,power:1-(y-hero.y)/11};break}
- g.font='bold 9px monospace';
- for(let wy=cam.y|0;wy<=(cam.y|0)+VH&&wy<H;wy++)for(let wx=cam.x|0;wx<=(cam.x|0)+VW&&wx<W;wx++){
-  if(!water.has(wx+','+wy)||solid[wy*W+wx])continue;
-  const moon=Math.abs(wx-118)<9;                       // под луной бликов больше
-  for(let j=0;j<2;j++)for(let i=0;i<2;i++){
-   const gx=wx*2+i,gy=wy*2+j,px=(gx/2-cam.x)*CW,py=(gy/2-cam.y)*CH;
-   let ch='-',a=0,col='165,195,240';
-   // блики: короткие штрихи, которые плавно загораются и гаснут
-   const d=(gx+(rnd(gy,3)*40|0))/5|0;
-   if(rnd(d,gy)>(moon?.45:.66)){
-    a=Math.max(0,Math.sin(t*1.7+rnd(gy,d)*40))**3*(moon?.9:.6)*SHINE;
-    if(rnd(gx,gy)>.75)ch='~';
-   }
-   // редкие короткие искры
-   if(rnd(gx+31,gy+17)>.993){
-    const f=Math.max(0,Math.sin(t*2.2+rnd(gy,gx)*60))**10*SHINE;
-    if(f>a){a=f;ch='+';col='230,242,255'}
-   }
-   // круги: символ повёрнут по касательной к кольцу
-   if(ring){
-    const dx=px-ring.x,dy=(py-ring.y)/.55,r=Math.hypot(dx,dy);
-    for(let k=0;k<3;k++){
-     const rr=(t*24+k*57)%170,al=(1-rr/170)*.95*ring.power;
-     if(Math.abs(r-rr)>3.6||al<=a)continue;
-     const ax=Math.abs(dx),ay=Math.abs(dy/.55);
-     a=al;col='200,220,250';
-     ch=ay>2.4*ax?'-':ax>2.4*ay?(dx<0?'(':')'):dx*dy>0?'/':'\\';
-    }
-   }
-   if(a<.06)continue;
-   g.fillStyle=`rgba(${col},${Math.min(1,a).toFixed(2)})`;g.fillText(ch,px,py);
-  }
+function drawKnightReflection(t,tile,actor,frame){
+ const opacity=smoothRange(-10,.2,frame.depth)*(.50-smoothRange(3,24,frame.depth)*.19);
+ if(opacity<.003)return;
+ const scale=tile/CH,top=OY-frame.immersion;
+ const x=actor.x*tile-OX*scale,y=actor.y*tile;
+ g.save();
+ g.translate(0,y);
+ g.scale(1,-1);
+ const band=10;
+ for(let bottom=top;bottom>0;bottom-=band){
+  const sourceY=Math.max(0,bottom-band),height=bottom-sourceY;
+  const offset=(top-bottom)*scale;
+  const fraction=(top-bottom)/top;
+  const bend=(Math.sin(t*5+offset*.13)*1.45+Math.sin(t*2.7-offset*.09))*
+   scale*(.48+fraction*.94+actor.amp*.45);
+  g.globalAlpha=opacity*(1-smoothRange(.08,1,fraction)*.86);
+  g.drawImage(knightMirror,0,sourceY,KNIGHT_WIDTH,height,
+   x+bend,-offset-height*scale,KNIGHT_WIDTH*scale,height*scale);
+ }
+ g.restore();
+}
+
+function drawHero(actor,scene,frame){
+ const x=(actor.x-cam.x)*CW-OX,y=(actor.y-cam.y)*CH-OY+frame.immersion;
+ const visible=frame.immersion>.05?OY-frame.immersion:KNIGHT_HEIGHT;
+ const hidden=new Path2D();
+ const left=Math.max(0,Math.floor(x/CW+cam.x)),right=Math.min(W-1,Math.floor((x+KNIGHT_WIDTH)/CW+cam.x));
+ const top=Math.max(0,Math.floor(y/CH+cam.y)),bottom=Math.min(H-1,Math.floor((y+visible)/CH+cam.y));
+ let occluded=false;
+ for(let cy=top;cy<=bottom;cy++)for(let cx=left;cx<=right;cx++){
+  if(scene.objects.front[cy*W+cx]<=actor.y+1)continue;
+  hidden.rect((cx-cam.x)*CW,(cy-cam.y)*CH,CW,CH);
+  occluded=true;
+ }
+ if(occluded){
+  const exposed=new Path2D();
+  exposed.rect(x,y,KNIGHT_WIDTH,visible);
+  exposed.addPath(hidden);
+  g.save();
+  g.clip(exposed,'evenodd');
+  g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,KNIGHT_WIDTH,visible);
+  g.restore();
+  g.save();
+  g.clip(hidden);
+  g.globalAlpha=.3;
+  g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,KNIGHT_WIDTH,visible);
+  g.restore();
+ }else g.drawImage(knightSprite,0,0,KNIGHT_WIDTH,visible,x,y,KNIGHT_WIDTH,visible);
+ if(frame.immersion>.05){
+  g.save();
+  g.translate(-cam.x*CW,-cam.y*CH);
+  g.scale(CW/scene.tile,CH/scene.tile);
+  g.clip(scene.waterLayer.mask);
+  g.setTransform(1,0,0,1,0,0);
+  g.globalAlpha=.28*(1-smoothRange(1,26,frame.depth)*.7);
+  const height=KNIGHT_HEIGHT-visible;
+  g.drawImage(knightMirror,0,visible,KNIGHT_WIDTH,height,x,y+visible,KNIGHT_WIDTH,height);
+  g.restore();
  }
 }

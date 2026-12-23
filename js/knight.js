@@ -133,11 +133,12 @@ function drawCloak(){
   if(r<CR-2)tri(V[i+1],V[i+CC+1],V[i+CC],CLOAK)}       // нижний ряд зубцами: рваный край
 }
 
-function poseKnight(){
+function poseKnight(phase,amp,face){
  zb.fill(-1e9);mb.fill(0);
- const amp=hero.amp,legs=[];
+ F=[Math.sin(face),0,Math.cos(face)];R=[-F[2],0,F[0]];
+ const legs=[];
  for(const k of [-1,1]){             // -1 левая сторона, 1 правая
-  const ph=hero.phase+(k>0?0:Math.PI),a=Math.sin(ph)*.4*amp,b=Math.max(0,Math.cos(ph))*.85*amp;
+  const ph=phase+(k>0?0:Math.PI),a=Math.sin(ph)*.4*amp,b=Math.max(0,Math.cos(ph))*.85*amp;
   const knee=[k*.11,.95-.45*Math.cos(a),.45*Math.sin(a)];
   const ankle=[k*.11,knee[1]-.43*Math.cos(a-b),knee[2]+.43*Math.sin(a-b)];
   legs.push({k,ph,knee,ankle});
