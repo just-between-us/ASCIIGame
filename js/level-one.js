@@ -29,9 +29,26 @@
  ]
 };
 
-const currentLevel=FIRST_LEVEL;
-const levelMapKey='map:'+currentLevel.id;
-const levelProgressKey='progress:'+currentLevel.id;
+const TOWER_STONES=[
+ {t:2,x:65,y:26,rockType:0,seed:58011,scale:.56},
+ {t:2,x:110,y:25,rockType:1,seed:58023,scale:.54},
+ {t:2,x:68,y:36,rockType:2,seed:58037,scale:.49},
+ {t:2,x:107,y:36,rockType:3,seed:58041,scale:.61}
+];
+
+const SECOND_LEVEL={
+ id:'sunlit-meadow',
+ title:'Уровень 2 · Деревня',
+ onboarding:false,
+ spawn:{x:88,y:52,face:Math.PI},
+ clearing:{x:75,y:42,rx:130,ry:75},
+ objects:[{t:WELL,x:75,y:42},{t:FORGE,x:33,y:46},{t:BAKERY,x:112,y:52},
+  {t:TOWER,x:88,y:28},...TOWER_STONES.map(object=>({...object}))],
+ butterflies:[
+  {x:33,y:31,count:3},{x:60,y:53,count:3},{x:91,y:34,count:3},{x:119,y:52,count:2}
+ ]
+};
+const LEVELS=[FIRST_LEVEL,SECOND_LEVEL];
 
 function readLevelSave(key){
  try{return JSON.parse(localStorage.getItem(key))}catch(e){return null}
@@ -41,30 +58,75 @@ function writeLevelSave(key,value){
  try{localStorage.setItem(key,JSON.stringify(value))}catch(e){}
 }
 
-const savedLevel=readLevelSave(levelMapKey);
-const defaultWater=[];
-for(let x=0;x<W;x++){
- const bank=Math.round(53+Math.sin(x*.078)*3+Math.sin(x*.25)*1.2);
- for(let y=bank;y<H;y++)defaultWater.push(x+','+y);
-}
-const map={
- objects:Array.isArray(savedLevel?.objects)?savedLevel.objects.filter(o=>o&&Object.hasOwn(TYPES,o.t)):
-  currentLevel.objects.map(object=>({...object})),
- water:Array.isArray(savedLevel?.water)?savedLevel.water:defaultWater
-};
-const water=new Set(map.water);
-const save=()=>writeLevelSave(levelMapKey,{objects:map.objects,water:[...water]});
+const currentLevelId=readLevelSave('current-level');
+let currentLevel=LEVELS.find(level=>level.id===currentLevelId)||FIRST_LEVEL;
+const levelMapKey=()=>`map:${currentLevel.id}`;
+const levelProgressKey=()=>`progress:${currentLevel.id}`;
 
-const initialHero={...currentLevel.spawn,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0,concealed:false,concealment:0};
+function defaultWaterFor(level){
+ if(level.id!==FIRST_LEVEL.id)return [];
+ const cells=[];
+ for(let x=0;x<W;x++){
+  const bank=Math.round(53+Math.sin(x*.078)*3+Math.sin(x*.25)*1.2);
+  for(let y=bank;y<H;y++)cells.push(x+','+y);
+ }
+ return cells;
+}
+
+function readLevelMap(level){
+ const key=`map:${level.id}`,saved=readLevelSave(key);
+ const objects=Array.isArray(saved?.objects)?saved.objects.filter(o=>o&&Object.hasOwn(TYPES,o.t)):
+  level.objects.map(object=>({...object}));
+ const waterTiles=Array.isArray(saved?.water)?saved.water:defaultWaterFor(level);
+ const version=Number(saved?.version)||0;
+ if(level.id===SECOND_LEVEL.id&&saved){
+  if(version<3){
+   if(version<1&&!objects.some(object=>object.t===WELL))
+    objects.push(...level.objects.filter(object=>object.t===WELL).map(object=>({...object})));
+   if(!objects.some(object=>object.t===FORGE))
+    objects.push(...level.objects.filter(object=>object.t===FORGE).map(object=>({...object})));
+  }
+  if(version<4&&!objects.some(object=>object.t===BAKERY))
+   objects.push(...level.objects.filter(object=>object.t===BAKERY).map(object=>({...object})));
+  if(version<5){
+   if(!objects.some(object=>object.t===TOWER))
+    objects.push(...level.objects.filter(object=>object.t===TOWER).map(object=>({...object})));
+  }
+  let movedForge=false;
+  for(const object of objects)if(object.t===FORGE&&object.x===42&&object.y===46){object.x=33;movedForge=true}
+  if(version<6){
+   const oldTower=objects.find(object=>object.t===TOWER&&object.x===126&&object.y===70);
+   if(oldTower){oldTower.x=88;oldTower.y=28}
+   const oldTowerSeeds=new Set([57011,57023,57037,57041]);
+   for(let i=objects.length-1;i>=0;i--){
+    const object=objects[i];
+    if(object.t===2&&oldTowerSeeds.has(object.seed))objects.splice(i,1);
+   }
+   if(!objects.some(object=>object.t===TOWER))objects.push({t:TOWER,x:88,y:28});
+   for(const stone of TOWER_STONES)
+    if(!objects.some(object=>object.t===2&&object.x===stone.x&&object.y===stone.y))objects.push({...stone});
+  }
+  if(version<6||movedForge)writeLevelSave(key,{version:6,objects,water:waterTiles});
+ }
+ return {objects,water:waterTiles};
+}
+
+const map=readLevelMap(currentLevel);
+const water=new Set(map.water);
+const save=()=>writeLevelSave(levelMapKey(),{version:6,objects:map.objects,water:[...water]});
+
+let initialHero={...currentLevel.spawn,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0,concealed:false,concealment:0};
 const hero={...initialHero};
-const savedProgress=readLevelSave(levelProgressKey);
+const savedProgress=readLevelSave(levelProgressKey());
 const openedChests=new Set(Array.isArray(savedProgress?.opened)?savedProgress.opened:[]);
 const lessonsDone=new Set(Array.isArray(savedProgress?.lessons)?savedProgress.lessons:[]);
-const inventory={coin:Math.max(0,Number(savedProgress?.inventory?.coin)||0)};
-let chestSerial=0,runDistance=0,guideFinishAt=-Infinity,shownLesson;
+const savedInventory=readLevelSave('inventory');
+const inventory={coin:Math.max(0,Number(savedInventory?.coin??savedProgress?.inventory?.coin)||0)};
+let chestSerial=0,runDistance=0,shownLesson,shownCompleted=false,transitionInProgress=false;
 
 function saveProgress(){
- writeLevelSave(levelProgressKey,{opened:[...openedChests],lessons:[...lessonsDone],inventory});
+ writeLevelSave(levelProgressKey(),{opened:[...openedChests],lessons:[...lessonsDone],inventory});
+ writeLevelSave('inventory',inventory);
 }
 
 function resetLevelProgress(){
@@ -73,9 +135,33 @@ function resetLevelProgress(){
  for(const item of Object.keys(inventory))delete inventory[item];
  inventory.coin=0;
  runDistance=0;
- guideFinishAt=-Infinity;
  shownLesson=undefined;
+ shownCompleted=false;
  saveProgress();
+ updateWallet();
+}
+
+function loadLevel(level){
+ save();
+ saveProgress();
+ currentLevel=level;
+ writeLevelSave('current-level',level.id);
+ const levelMap=readLevelMap(level);
+ map.objects.splice(0,map.objects.length,...levelMap.objects);
+ map.water=levelMap.water;
+ water.clear();
+ for(const cell of map.water)water.add(cell);
+ const progress=readLevelSave(levelProgressKey());
+ openedChests.clear();
+ for(const id of Array.isArray(progress?.opened)?progress.opened:[])openedChests.add(id);
+ lessonsDone.clear();
+ for(const id of Array.isArray(progress?.lessons)?progress.lessons:[])lessonsDone.add(id);
+ initialHero={...level.spawn,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0,concealed:false,concealment:0};
+ runDistance=0;
+ shownLesson=undefined;
+ shownCompleted=false;
+ invalidateScenery();
+ resetLevelRuntime();
  updateWallet();
 }
 
@@ -99,6 +185,45 @@ function nearbyChest(x,y){
  return chosen;
 }
 
+function nearbyWell(x,y){
+ let chosen=null,best=19;
+ for(const object of map.objects){
+  if(object.t!==WELL)continue;
+  const distance=Math.hypot(object.x-x,(object.y-y)*1.18);
+  if(distance<best){best=distance;chosen=object}
+ }
+ return chosen;
+}
+
+function nearbyForgeDoor(x,y){
+ let chosen=null,best=8.5;
+ for(const object of map.objects){
+  if(object.t!==FORGE)continue;
+  const distance=Math.hypot(x-(object.x+FORGE_DOOR_X),(y-(object.y+1.2))*1.35);
+  if(distance<best){best=distance;chosen=object}
+ }
+ return chosen;
+}
+
+function nearbyTowerDoor(x,y){
+ let chosen=null,best=8;
+ for(const object of map.objects){
+  if(object.t!==TOWER)continue;
+  const distance=Math.hypot(x-object.x,(y-(object.y+1.3))*1.35);
+  if(distance<best){best=distance;chosen=object}
+ }
+ return chosen;
+}
+
+const WELL_THOUGHTS=[
+ 'Вроде обычный колодец, но от него веет слопом...',
+ 'Эскин? Искусственный интеллект... Надеюсь, Чёрный заслон между ним и колодцем ещё держится.',
+ 'Вода мутнеет и шепчет. Под колодцем пульсирует заражённый узел.',
+ 'Глубинный гитхаб... Надеюсь, там есть README с инструкцией по глушителю.',
+ 'Если там внизу данж, пусть хотя бы лестницу оставили.'
+];
+let wellThoughtIndex=0;
+
 function openNearbyChest(){
  if(edit)return false;
  const chest=nearbyChest(hero.x,hero.y);
@@ -109,6 +234,23 @@ function openNearbyChest(){
  openedChests.add(chest.id);
  if(!completeLesson('chest'))saveProgress();
  updateWallet();
+ return true;
+}
+
+function interactNearby(){
+ if(openNearbyChest())return true;
+ if(edit)return false;
+ const well=nearbyWell(hero.x,hero.y);
+ if(well){
+  interactionMessage=WELL_THOUGHTS[wellThoughtIndex];
+  wellThoughtIndex=(wellThoughtIndex+1)%WELL_THOUGHTS.length;
+  interactionMessageUntil=time+8;
+  return true;
+ }
+ if(nearbyForgeDoor(hero.x,hero.y))interactionMessage='Внутренняя часть кузни появится позже.';
+ else if(nearbyTowerDoor(hero.x,hero.y))interactionMessage='Вход в башню пока закрыт. Сигнал не пропускает внутрь.';
+ else return false;
+ interactionMessageUntil=time+8;
  return true;
 }
 
@@ -131,6 +273,8 @@ const guidePanel=document.getElementById('level-guide');
 const hintLabel=document.getElementById('level-hint');
 const wallet=document.getElementById('coin-count');
 const interactPrompt=document.getElementById('interact-prompt');
+const interactAction=document.getElementById('interact-action');
+let interactionMessage='',interactionMessageUntil=0;
 
 function updateWallet(){
  wallet.hidden=inventory.coin===0;
@@ -141,9 +285,12 @@ updateWallet();
 function completeLesson(id){
  if(!currentLevel.onboarding||lessonsDone.has(id))return false;
  lessonsDone.add(id);
- if(lessons.every(lesson=>lessonsDone.has(lesson.id)))guideFinishAt=time+5;
  saveProgress();
  return true;
+}
+
+function isOnboardingComplete(){
+ return currentLevel.onboarding&&lessons.every(lesson=>lessonsDone.has(lesson.id));
 }
 
 function updateLesson(dx,dy){
@@ -166,12 +313,44 @@ function activeLesson(){
 
 function updateLevelHUD(t,lesson){
  const helpOpen=helpDialog.open;
- guidePanel.hidden=!currentLevel.onboarding||edit||helpOpen||(!lesson&&t>guideFinishAt);
- interactPrompt.hidden=!currentLevel.onboarding||edit||helpOpen||!nearbyChest(hero.x,hero.y);
- if(shownLesson!==lesson){
-  hintLabel.textContent=lesson?.hint??'';
-  shownLesson=lesson;
+ const complete=isOnboardingComplete();
+ guidePanel.hidden=!currentLevel.onboarding||edit||helpOpen||transitionInProgress;
+ const chest=nearbyChest(hero.x,hero.y),well=nearbyWell(hero.x,hero.y),forgeDoor=nearbyForgeDoor(hero.x,hero.y),towerDoor=nearbyTowerDoor(hero.x,hero.y);
+ interactPrompt.hidden=edit||helpOpen||transitionInProgress||(!chest&&!well&&!forgeDoor&&!towerDoor);
+ if(!interactPrompt.hidden){
+  interactAction.textContent=t<interactionMessageUntil?interactionMessage:
+   chest?'Открыть сундук':well?'Осмотреть колодец':forgeDoor?'Войти в кузню':'Войти в башню';
+  if(t>=interactionMessageUntil)interactionMessage='';
  }
+ if(shownLesson!==lesson||shownCompleted!==complete){
+  hintLabel.textContent=complete?'Обучение завершено. Продолжить — F':lesson?.hint??'';
+  shownLesson=lesson;
+  shownCompleted=complete;
+ }
+}
+
+function startNextLevelTransition(){
+ if(transitionInProgress)return true;
+ if(currentLevel.id!==FIRST_LEVEL.id||!isOnboardingComplete())return false;
+ transitionInProgress=true;
+ const screen=document.getElementById('level-transition');
+ screen.hidden=false;
+ screen.classList.remove('is-visible');
+ screen.offsetHeight;
+ const handleTransitionEnd=event=>{
+  if(event.target!==screen||event.propertyName!=='opacity')return;
+  if(screen.classList.contains('is-visible')){
+   loadLevel(SECOND_LEVEL);
+   requestAnimationFrame(()=>screen.classList.remove('is-visible'));
+  }else{
+   screen.hidden=true;
+   transitionInProgress=false;
+   screen.removeEventListener('transitionend',handleTransitionEnd);
+  }
+ };
+ screen.addEventListener('transitionend',handleTransitionEnd);
+ requestAnimationFrame(()=>screen.classList.add('is-visible'));
+ return true;
 }
 
 function drawLessonMarker(t,tile,lesson){

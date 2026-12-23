@@ -1,6 +1,7 @@
 ﻿const EDITOR_CATEGORIES=[
  {id:'plants',label:'Растения'}, {id:'rocks',label:'Камни'},
- {id:'buildings',label:'Постройки'}, {id:'terrain',label:'Ландшафт'}, {id:'camp',label:'Лагерь'}
+ {id:'buildings',label:'Постройки'}, {id:'terrain',label:'Ландшафт'}, {id:'camp',label:'Лагерь'},
+ {id:'village',label:'Деревня'}
 ];
 const EDITOR_CATALOG=[
  [1,{name:'Дуб',category:'plants',type:1,treeType:0,description:'Широкая крона'}],
@@ -21,7 +22,11 @@ const EDITOR_CATALOG=[
  [16,{name:'Тренировочная мишень',category:'camp',type:TARGET,description:'Выдерживает 10 попаданий'}],
  [17,{name:'Палатка',category:'camp',type:TENT,description:'Полотняная палатка с растяжками'}],
  [18,{name:'Факел',category:'camp',type:TORCH,description:'На высоком шесте с металлической оправой'}],
- [19,{name:'Сундук',category:'camp',type:CHEST,description:'Внутри 12 монет'}]
+ [19,{name:'Сундук',category:'camp',type:CHEST,description:'Внутри 12 монет'}],
+ [20,{name:'Колодец',category:'village',type:WELL,description:'Сердце деревни и источник резонанса'}],
+ [21,{name:'Кузня',category:'village',type:FORGE,description:'Мастерская с открытым двором и оружейной стойкой'}],
+ [22,{name:'Пекарня',category:'village',type:BAKERY,description:'Дом под углом, уличная печь и прилавок с хлебом'}],
+ [23,{name:'Башня-Маяк',category:'village',type:TOWER,description:'Замшелая каменная труба и древние руины'}]
 ];
 const EDITOR_TOOLS={0:{name:'Ластик'},...Object.fromEntries(EDITOR_CATALOG)};
 
@@ -74,17 +79,22 @@ function makeThumbnail(id){
  const object=objectAt(point,id);
  const {canvas}=paintObjects(tile,[object]);
  if(object.t===CAMPFIRE||object.t===TORCH)paintPropFlame(canvas.getContext('2d'),object,tile,.42);
+ if(object.t===FORGE)paintForgeCanopy(canvas.getContext('2d'),object,tile,.95,.42);
  let width=24,height=18;
  if(object.t===CAMPFIRE||object.t===LOGS||object.t===TARGET){width=13;height=13}
  if(object.t===TARGET)height=16;
  if(object.t===TORCH){width=9;height=25}
  if(object.t===CHEST){width=13;height=9}
+ if(object.t===WELL){width=16;height=13}
+ if(object.t===FORGE){width=68;height=42}
+ if(object.t===BAKERY){width=54;height=52}
+ if(object.t===TOWER){width=58;height=52}
  if(object.t===1){
   const shape=treeShape(object);
   width=Math.max(shape.radius*2+2,shape.height+3);
   height=shape.height+3;
  }
- let center=point.x;
+ let center=point.x-(object.t===FORGE?1:0)+(object.t===BAKERY?5:0);
  if(object.t===3){
   const shape=houseShape(object);
   width=(shape.maxX-shape.minX)*shape.scale+2;
@@ -220,11 +230,15 @@ addEventListener('keydown',e=>{
   return;
  }
  if(e.target===search||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(!edit&&e.code==='KeyF'&&startNextLevelTransition()){
+  e.preventDefault();
+  return;
+ }
  if(e.code==='KeyE'&&!e.repeat){
   setEditor(!edit);
   e.preventDefault();
  }else if(!edit&&e.code==='KeyR'){
-  if(!e.repeat)openNearbyChest();
+  if(!e.repeat)interactNearby();
   e.preventDefault();
  }else if(!edit&&(e.code==='KeyF'||(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)))){
   if(!e.repeat)requestedAction=e.code==='Space'?'roll':'strike';
@@ -268,6 +282,11 @@ function objectAt(point,id){
 function objectContains(object,point){
  if(object.t===1)return treeContains(object,point);
  if(object.t===3)return houseContains(object,point);
+ if(object.t===TOWER){
+  const dx=point.x-object.x,up=object.y-point.y;
+  return Boolean(towerPixel(dx,up,rnd(point.x*29,point.y*43)));
+ }
+ if(object.t===BAKERY)return bakeryCells().some(c=>object.x+c.dx===point.x&&object.y+c.dy===point.y);
  const dy=object.y-point.y,dx=point.x-object.x;
  if(object.t===2){
   const dimensions=rockDimensions(object);

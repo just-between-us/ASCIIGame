@@ -47,6 +47,45 @@ function applySwordHit(directionX,directionY,t){
 }
 
 function campPropSample(object,x,up,n){
+ if(object.t===WELL){
+  const ax=Math.abs(x);
+  const roof=10.4-ax*.55;
+  if(up>.70&&up<5.90){
+   const rim=Math.hypot(x/5.35,(up-3.25)/2.20);
+   if(rim>.71&&rim<1.14){
+    const moss=n>.78&&up<3.45;
+    return {ch:moss?'*':n>.67?'o':n>.35?'#':':',
+     color:moss?[69,111,78]:[103,117,112],light:.79+n*.36};
+   }
+   if(rim<=.71)return {ch:n>.75?'~':n>.45?'.':':',color:[31,68,72],light:.65+n*.32};
+  }
+  const base=Math.hypot(x/5.42,(up-.42)/1.72);
+  if(base>.82&&base<1.14){
+   const moss=n>.82&&up<.62;
+   return {ch:moss?'*':n>.68?'o':n>.35?'#':':',
+    color:moss?[66,103,72]:[92,104,100],light:.72+n*.35};
+  }
+  if(ax<.34&&up>3.76&&up<roof-.08){
+   const joint=up>roof-1.25;
+   return {ch:joint?'|':n>.75?'|':'l',
+    color:joint?[117,80,52]:[130,91,59],light:.78+n*.28};
+  }
+  if(ax<=6.25&&up>=roof-1.25&&up<=roof+.10){
+   const edge=up>=roof-.38;
+   return {ch:edge?(x<0?'/':'\\'):n>.62?'=':n>.28?'#':'.',
+    color:edge?[157,116,72]:[105,72,49],light:edge?1.05:.76+n*.32};
+  }
+  if(ax>4.65&&ax<5.42&&up>3.35&&up<roof-.62)
+   return {ch:n>.72?'#':'|',color:n>.72?[143,99,61]:[112,76,49],light:.76+n*.34};
+  const lowerEdge=-.08+(ax/5.2)**2*1.55;
+  if(up>=lowerEdge&&up<=2.58&&ax<5.2){
+   const crack=Math.abs(x-.72*Math.sin(up*1.45))<.24&&up>.55;
+   const moss=n>.84&&up<1.6;
+   return {ch:crack?'|':moss?'*':n>.69?'#':n>.33?':':'o',
+    color:crack?[51,77,76]:moss?[70,108,75]:[99,112,107],light:.73+n*.39-up*.025};
+  }
+  return;
+ }
  if(object.t===CHEST){
   if(up<0){
    const stone=CHEST_STONES.find(([px,py,rx,ry])=>((x-px)/rx)**2+((up-py)/ry)**2<=1);
@@ -229,12 +268,45 @@ function drawChestShine(t,tile,x,y,seed){
  g.restore();
 }
 
+function drawWellWater(t,tile,x,y,seed){
+ const pulse=.5+.5*Math.sin(t*1.7+seed);
+ g.save();
+ g.textAlign='center';
+ g.textBaseline='middle';
+ g.globalCompositeOperation='screen';
+ g.globalAlpha=.48+pulse*.26;
+ g.fillStyle='#70b8b8';
+ g.font='bold '+tile*1.42+'px monospace';
+ g.fillText('~',x+Math.sin(t*.8+seed)*tile*.32,y-tile*(3.25+Math.sin(t*.71+seed)*.12));
+ g.globalAlpha=.34+pulse*.38;
+ g.fillStyle='#a4d1c6';
+ g.font='bold '+tile*.76+'px monospace';
+ g.fillText('.',x+Math.sin(t*1.1+seed+1.7)*tile*1.62,y-tile*(3.25+Math.sin(t*.63+seed)*.72));
+ g.globalAlpha=.29+pulse*.27;
+ g.fillStyle='#7daeb0';
+ g.fillText('~',x+Math.cos(t*.88+seed)*tile*1.55,y-tile*(3.13-pulse*.24));
+ if(pulse>.91){
+  g.globalAlpha=(pulse-.91)*5.5;
+  g.fillStyle='#b7c49a';
+  g.font='bold '+tile*.71+'px monospace';
+  g.fillText('?',x+Math.cos(t*1.3+seed)*tile*.7,y-tile*4.04);
+ }
+ g.restore();
+}
+
 function drawCamp(t,tile,objects,actor){
  if(!objects.length)return;
  const {targets,chests,glow,origin}=getCampSprites(tile);
  for(const object of objects){
   if(object.y<cam.y-9||object.y>cam.y+VH+24)continue;
   const x=object.x*tile,y=object.y*tile;
+  if(object.t===WELL){
+   drawWellWater(t,tile,x,y,object.x*23+object.y*13);
+   continue;
+  }
+  if(object.t===FORGE){drawForgeEffects(t,tile,object);continue}
+  if(object.t===BAKERY){drawBakeryEffects(t,tile,object);continue}
+  if(object.t===TOWER){drawTowerEffects(t,tile,object);continue}
   if(object.t===CHEST){
    const opened=chestIsOpen(object);
    g.drawImage(chests[opened?1:0],x-origin.x*tile,y-origin.y*tile);

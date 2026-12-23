@@ -2,6 +2,10 @@
 function objectBlocks(o,x,y){
  if(o.t===BUSH)return false;
  if(o.t===TARGET&&!targetState(o).hp)return false;
+ if(o.t===WELL)return Math.abs(o.x-x)<=TYPES[WELL].block&&y<=o.y+3&&y>o.y-1;
+ if(o.t===FORGE)return forgeBlocks(o,x,y);
+ if(o.t===BAKERY)return bakeryBlocks(o,x,y);
+ if(o.t===TOWER)return towerBlocks(o,x,y);
  if(o.t!==3)return Math.abs(o.x-x)<=TYPES[o.t].block&&y<=o.y+1&&y>o.y-3;
  const {left,right,scale,rise}=houseShape(o);
  return x>=o.x+left*scale&&x<=o.x+right*scale&&y<=o.y+1&&y>o.y-rise*scale-2;
@@ -108,17 +112,23 @@ function render(t,actor=hero){
  drawCamp(t,tile,scene.camp,actor);
  drawButterflies(t,tile);
  drawLessonMarker(t,tile,lesson);
- drawObjectPreview(tile);
+ drawForgeCanopies(t,tile,scene.camp,actor,true);
  g.restore();
  drawHero(actor,scene,knight);
+ // Навес кузни и предпросмотр редактора рисуются поверх персонажа.
+ g.save();
+ g.translate(-cam.x*CW,-cam.y*CH);
+ g.scale(CW/tile,CH/tile);
+ drawForgeCanopies(t,tile,scene.camp,actor,false);
+ drawObjectPreview(tile);
+ g.restore();
 }
 
 const STEP=1/60;
 const previousActor={...hero};
 let last=null,acc=0,time=0;
 
-function restartLevel(){
- resetLevelProgress();
+function resetLevelRuntime(){
  held.clear();
  requestedAction=null;
  recovery=actionX=actionY=0;
@@ -128,6 +138,11 @@ function restartLevel(){
  Object.assign(previousActor,hero);
  last=null;
  acc=time=0;
+}
+
+function restartLevel(){
+ resetLevelProgress();
+ resetLevelRuntime();
 }
 
 function loop(now){

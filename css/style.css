@@ -28,6 +28,18 @@ button,input{font:inherit}
 #level-guide p{margin:0}
 #level-guide .guide-label{margin-bottom:2px;color:#a6c4b8;font-size:12px}
 #level-hint{color:#e4efe7}
+#level-transition{
+    position:fixed;
+    z-index:100;
+    inset:0;
+    background:#05080d;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .55s ease;
+}
+#level-transition[hidden]{display:none}
+#level-transition.is-visible{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){#level-transition{transition-duration:1ms}}
 #coin-count{top:12px;right:12px;color:#f1d58a;font-variant-numeric:tabular-nums}
 #interact-prompt{left:50%;bottom:16px;translate:-50% 0;white-space:nowrap;z-index:1}
 #stealth-status{
@@ -141,7 +153,7 @@ kbd{
     color-scheme:dark;
 }
 .editor-search::placeholder{color:var(--panel-muted)}
-.editor-categories{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.editor-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .editor-categories button{min-height:36px;padding:5px 3px;font-size:13px}
 .editor-catalog{
     display:grid;

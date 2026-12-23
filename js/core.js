@@ -27,7 +27,7 @@ const rnd=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.flo
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // объекты: полуширина, высота, увеличение, ширина препятствия, форма, символы, цвет
-const BUSH=4,CAMPFIRE=5,LOGS=6,TARGET=7,TENT=8,TORCH=9,CHEST=10;
+const BUSH=4,CAMPFIRE=5,LOGS=6,TARGET=7,TENT=8,TORCH=9,CHEST=10,WELL=11,FORGE=12,BAKERY=13,TOWER=14;
 const TYPES={
  1:{name:'дерево',rx:6,h:14,size:2,  block:3, chars:'&%@#',col:[70,150,80],shape:(dx,dy)=>dy<3?Math.abs(dx)<2:(dx/6)**2+((dy-8)/6)**2<1},
  2:{name:'камень',rx:5,h:7,size:1.3,block:6,chars:'#W8M',col:[94,101,91],shape:(dx,dy)=>(dx/5.5)**2+((dy-3)/4)**2<1},
@@ -38,7 +38,11 @@ const TYPES={
  [TARGET]:{rx:3,h:13,size:1,block:1.4},
  [TENT]:{rx:10,h:11,size:1,block:6.5},
  [TORCH]:{rx:2,h:19,size:1,block:.55},
- [CHEST]:{rx:6,h:6,size:1,block:3.6}
+ [CHEST]:{rx:6,h:6,size:1,block:3.6},
+ [WELL]:{rx:8,h:11,size:1,block:5.8},
+ [FORGE]:{rx:34,h:37,size:1,block:32},
+ [BAKERY]:{rx:30,h:45,size:1,block:28},
+ [TOWER]:{rx:30,h:96,size:1,block:17}
 };
 
 const cam={x:0,y:0},held=new Set(),mouse={x:0,y:0};
@@ -59,6 +63,9 @@ function drawObject(o,buffers){
  if(o.t===2){drawProceduralRock(o,buffers);return}
  if(o.t===1){drawProceduralTree(o,buffers);return}
  if(o.t===3){drawProceduralHouse(o,buffers);return}
+ if(o.t===FORGE){drawForge(o,buffers);return}
+ if(o.t===BAKERY){drawBakery(o,buffers);return}
+ if(o.t===TOWER){drawTower(o,buffers);return}
  drawCampProp(o,buffers);
 }
 

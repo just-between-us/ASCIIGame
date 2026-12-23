@@ -8,12 +8,13 @@
 </head>
 <body>
   <canvas id="c" tabindex="-1"></canvas>
+  <div id="level-transition" aria-hidden="true" hidden></div>
   <section id="level-guide" aria-label="Обучение" hidden>
     <p class="guide-label">Подсказка</p>
     <p id="level-hint" role="status"></p>
   </section>
   <div id="coin-count" aria-label="Монеты" hidden><span aria-hidden="true">◉</span> <output>0</output></div>
-  <div id="interact-prompt" hidden><kbd>R</kbd> Открыть сундук</div>
+  <div id="interact-prompt" role="status" hidden><kbd>R</kbd> <span id="interact-action">Открыть сундук</span></div>
   <div id="stealth-status" role="status" hidden>В укрытии</div>
   <dialog id="game-help" aria-labelledby="help-title">
     <header class="editor-header">
@@ -41,6 +42,9 @@
   <script src="js/trees.js"></script>
   <script src="js/houses.js"></script>
   <script src="js/camp.js"></script>
+  <script src="js/forge.js"></script>
+  <script src="js/bakery.js"></script>
+  <script src="js/tower.js"></script>
   <script src="js/knight.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/water.js"></script>

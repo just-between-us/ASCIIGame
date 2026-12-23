@@ -30,6 +30,12 @@ function paintObjects(tile,objects,canvas=makeLayer(W*tile,H*tile)){
    context.closePath();
    context.fill();
   }
+  if(object.t===TOWER){
+   context.fillStyle='rgba(3,8,12,.52)';
+   context.beginPath();
+   context.ellipse(object.x*tile,(object.y+1.15)*tile,18.7*tile,2.1*tile,0,0,Math.PI*2);
+   context.fill();
+  }
   if(object.t===1||object.t===2){
    const rx=object.t===2?rockDimensions(object).rx:4*(object.scale??1);
    context.fillStyle='rgba(3,8,12,.54)';
@@ -207,9 +213,9 @@ function getScenery(){
  const wet=new Uint8Array(W*H);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)wet[y*W+x]=water.has(x+','+y);
  const ground=paintGround(tile);
- const ordered=[...map.objects].sort((a,b)=>a.y-b.y);
+ const ordered=[...map.objects].sort((a,b)=>(a.t===TOWER?-1:0)-(b.t===TOWER?-1:0)||a.y-b.y);
  const objects=paintObjects(tile,ordered.filter(object=>object.t!==TARGET&&object.t!==CHEST));
- const camp=ordered.filter(object=>object.t===CAMPFIRE||object.t===TARGET||object.t===TORCH||object.t===CHEST);
+ const camp=ordered.filter(object=>object.t===CAMPFIRE||object.t===TARGET||object.t===TORCH||object.t===CHEST||object.t===WELL||object.t===FORGE||object.t===BAKERY||object.t===TOWER);
  const cover=ordered.filter(object=>object.t===BUSH);
  const grass=paintGrass(tile,wet,objects);
  const reflectedLand=makeLayer(ground.width,ground.height);
@@ -233,6 +239,7 @@ function drawObjectPreview(tile){
   const object=objectAt(point,tool);
   paintObjects(tile,[object],preview.canvas);
   if(object.t===CAMPFIRE||object.t===TORCH)paintPropFlame(preview.canvas.getContext('2d'),object,tile,.42);
+  if(object.t===FORGE)paintForgeCanopy(preview.canvas.getContext('2d'),object,tile,.8,.42);
   preview.key=key;
  }
  g.globalAlpha=.6;
