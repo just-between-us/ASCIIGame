@@ -15,7 +15,15 @@ let F=[0,0,1],R=[-1,0,0];          // куда смотрит герой и гд
 const loc=(s,y,f)=>[R[0]*s+F[0]*f,y,R[2]*s+F[2]*f];   // (вправо, вверх, вперёд) -> мир
 
 // вершина: проекция на экран + яркость по нормали (свет сверху слева)
+let pitchCos=1,pitchSin=0,pivotHeight=.88,curlScale=1;
 function vert(p,n,m){
+ if(pitchSin!==0||pivotHeight!==.88){
+  const y=(p[1]-.88)*curlScale,f=p[0]*F[0]+p[2]*F[2];
+  const shift=f*(pitchCos-1)+y*pitchSin;
+  p=[p[0]+F[0]*shift,pivotHeight+y*pitchCos-f*pitchSin,p[2]+F[2]*shift];
+  const forward=n[0]*F[0]+n[2]*F[2],tilt=forward*(pitchCos-1)+n[1]*pitchSin;
+  n=[n[0]+F[0]*tilt,n[1]*pitchCos-forward*pitchSin,n[2]+F[2]*tilt];
+ }
  const nx=n[0],ny=n[1]*CT-n[2]*ST,nz=n[2]*CT+n[1]*ST;
  const d=Math.max(0,-.45*nx+.65*ny+.6*nz), spec=Math.max(0,-.25*nx+.36*ny+.9*nz);
  let l;
@@ -116,14 +124,20 @@ function clothStep(t){
   }
  }
 }
-function drawCloak(){
+function drawCloak(tuck){
  const O=heroM(),P=(r,c)=>cloth[clamp(r,0,CR-1)*CC+clamp(c,0,CC-1)].p;
  const V=[];
  for(let r=0;r<CR;r++)for(let c=0;c<CC;c++){
   let n=norm(cross(add(P(r,c+1),P(r,c-1),-1),add(P(r+1,c),P(r-1,c),-1)));
   if(n[2]*CT+n[1]*ST<0)n=[-n[0],-n[1],-n[2]];       // показываем ту сторону, что видна
   n=norm(add(n,R,Math.sin(c*2.4)*.8*Math.min(1,r/3)));  // складки
-  const v=vert(add(P(r,c),O,-1),n,CLOAK);
+  const p=add(P(r,c),O,-1);
+  if(tuck){
+   p[0]*=1-tuck*.45;
+   p[1]+=(.88-p[1])*tuck*.50;
+   p[2]*=1-tuck*.45;
+  }
+  const v=vert(p,n,CLOAK);
   v[3]*=c%2?1.7:.75;                                   // гребни складок светлее
   if(r===CR-2)v[3]+=16;                                // кайма
   V.push(v);
@@ -133,17 +147,37 @@ function drawCloak(){
   if(r<CR-2)tri(V[i+1],V[i+CC+1],V[i+CC],CLOAK)}       // нижний ряд зубцами: рваный край
 }
 
-function poseKnight(phase,amp,face){
+function strikePose(progress){
+ const swing=smoothRange(.22,.62,progress);
+ const angle=1.98-swing*3.65;
+ const reach=.45+.22*Math.sin(swing*Math.PI);
+ return {
+  hand:[Math.sin(angle)*reach,1.30+.24*Math.cos(swing*Math.PI),Math.cos(angle)*reach],
+  blade:[Math.sin(angle+.22),.28-.62*swing,Math.cos(angle+.22)]
+ };
+}
+
+function poseKnight(actor){
  zb.fill(-1e9);mb.fill(0);
+ const {phase,amp,face}=actor,run=actor.run??0;
  F=[Math.sin(face),0,Math.cos(face)];R=[-F[2],0,F[0]];
+ const roll=actor.action==='roll'?clamp(actor.actionTime/ACTION_LENGTH.roll,0,1):0;
+ const strike=actor.action==='strike'?clamp(actor.actionTime/ACTION_LENGTH.strike,0,1):0;
+ const tuck=Math.sin(roll*Math.PI)**.62;
+ const swingWeight=smoothRange(0,.22,strike)*(1-smoothRange(.63,1,strike));
+ const pitch=2*Math.PI*smoothRange(.07,.96,roll)+run*.20*amp*(1-tuck)+swingWeight*.12;
+ pitchCos=Math.cos(pitch);pitchSin=Math.sin(pitch);pivotHeight=.88-.22*tuck;curlScale=1-.33*tuck;
+ const mix=(from,to,amount)=>from+(to-from)*amount;
  const legs=[];
  for(const k of [-1,1]){             // -1 левая сторона, 1 правая
-  const ph=phase+(k>0?0:Math.PI),a=Math.sin(ph)*.4*amp,b=Math.max(0,Math.cos(ph))*.85*amp;
-  const knee=[k*.11,.95-.45*Math.cos(a),.45*Math.sin(a)];
-  const ankle=[k*.11,knee[1]-.43*Math.cos(a-b),knee[2]+.43*Math.sin(a-b)];
+  const ph=phase+(k>0?0:Math.PI);
+  const a=Math.sin(ph)*(.40+run*.26)*amp,b=Math.max(0,Math.cos(ph))*(.85+run*.42)*amp;
+  const knee=[k*.11,mix(.95-.45*Math.cos(a),.70,tuck),mix(.45*Math.sin(a),.39,tuck)];
+  const ankle=[k*.11,mix(knee[1]-.43*Math.cos(a-b),.47,tuck),mix(knee[2]+.43*Math.sin(a-b),.04,tuck)];
   legs.push({k,ph,knee,ankle});
  }
- const up=.08-Math.min(legs[0].ankle[1],legs[1].ankle[1]);   // опорная нога стоит на земле
+ const up=(.08-Math.min(legs[0].ankle[1],legs[1].ankle[1]))*(1-tuck);
+ const attack=swingWeight?strikePose(strike):null;
  const P=(s,y,f)=>loc(s,y+up,f);
  for(const {k,ph,knee,ankle} of legs){
   const hip=P(k*.1,.95,0),kn=P(...knee),an=P(...ankle);
@@ -152,9 +186,17 @@ function poseKnight(phase,amp,face){
   ball(kn,.072,.072,.078,STEEL);                 // наколенник
   ball(add(an,F,.05),.066,.055,.13,LEATHER);     // сапог
   // рука
-  const a=-Math.sin(ph)*.35*amp;
-  const sh=[k*.25,1.42,0],el=[k*.32,sh[1]-.3*Math.cos(a),.3*Math.sin(a)];
-  const ha=[k*.33,el[1]-.27*Math.cos(a+.4),el[2]+.27*Math.sin(a+.4)];
+  const a=-Math.sin(ph)*(.35+run*.48)*amp;
+  const sh=[k*.25,1.42,0];
+  const el=[k*.32,mix(sh[1]-.3*Math.cos(a),1.05,tuck),mix(.3*Math.sin(a),.29,tuck)];
+  const ha=[k*.33,mix(el[1]-.27*Math.cos(a+.4),.84,tuck),mix(el[2]+.27*Math.sin(a+.4),.34,tuck)];
+  if(k>0&&swingWeight){
+   const {hand}=attack;
+   for(let i=0;i<3;i++){
+    ha[i]=mix(ha[i],hand[i],swingWeight);
+    el[i]=mix(el[i],(sh[i]+hand[i])*.5+(i===1?-.10:0),swingWeight);
+   }
+  }
   limb(P(...sh),P(...el),.07,.055,LEATHER);
   limb(P(...el),P(...ha),.062,.048,STEEL);       // наручи
   ball(P(...el),.062,.062,.062,STEEL);
@@ -163,12 +205,16 @@ function poseKnight(phase,amp,face){
   ball(P(k*.31,1.37,0),.088,.055,.1,STEEL);       // нижняя пластина
   limb(P(k*.2,1.53,.03),P(k*.38,1.45,.03),.016,.012,STEEL);
   if(k>0){                                       // меч в правой руке
-   const dir=norm(loc(.22,-.72,.66)),hand=P(...ha),guard=add(hand,dir,.09),side=norm(cross(dir,F));
+   const resting=[.22,-.72,.66];
+   const target=attack?attack.blade:[.05,.72,-.48];
+   const dir=norm(loc(...resting.map((v,i)=>mix(v,target[i],Math.max(swingWeight,tuck)))));
+   const hand=P(...ha),guard=add(hand,dir,.09),side=norm(cross(dir,F));
    limb(add(hand,dir,-.13),guard,.026,.026,LEATHER);
    ball(add(hand,dir,-.15),.036,.036,.036,STEEL);
    limb(add(guard,side,-.13),add(guard,side,.13),.024,.024,STEEL);
-   limb(guard,add(guard,dir,.72),.034,.028,BLADE);
-   limb(add(guard,dir,.72),add(guard,dir,.86),.028,.004,BLADE);
+   const bladeLength=1-tuck*.20;
+   limb(guard,add(guard,dir,.72*bladeLength),.034,.028,BLADE);
+   limb(add(guard,dir,.72*bladeLength),add(guard,dir,.86*bladeLength),.028,.004,BLADE);
   }
  }
  const yy=list=>list.map(([y,s,f])=>[y+up,s,f]);
@@ -186,5 +232,6 @@ function poseKnight(phase,amp,face){
  ball(P(0,1.035,.125),.04,.035,.02,STEEL);                                 // пряжка
  limb(P(-.19,1.0,0),P(-.3,.42,-.22),.032,.026,LEATHER);                    // ножны
  ball(P(-.3,.42,-.22),.03,.035,.03,STEEL);
- drawCloak();
+ drawCloak(tuck);
+ return strike;
 }

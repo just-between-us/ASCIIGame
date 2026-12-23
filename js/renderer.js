@@ -34,14 +34,14 @@ function knightFrame(actor,scene){
  }
  const depth=sampleWaterDepth(scene.waterLayer.depth,actor.x,actor.y);
  const immersion=(5+smoothRange(0,20,depth)*58)*smoothRange(-.5,1.5,depth)*clamp(CH/8.4,.42,1.5);
- poseKnight(actor.phase,actor.amp,actor.face);
+ const strike=poseKnight(actor);
  const context=knightSprite.getContext('2d');
  context.clearRect(0,0,KNIGHT_WIDTH,KNIGHT_HEIGHT);
  context.font='bold 6.5px monospace';
  context.textBaseline='top';
  for(const c of knightCells()){
   const x=c.i*KW,y=c.j*KH;
-  if(depth<-.5&&y>OY-9&&rnd(c.i,c.j)>.6)continue;
+  if(depth<-.5&&actor.action!=='roll'&&y>OY-9&&rnd(c.i,c.j)>.6)continue;
   if(c.n>=3){
    context.fillStyle=knightColors[clamp(c.v*.4|0,0,255)];
    context.fillRect(x,y,KW+.3,KH+.3);
@@ -49,6 +49,7 @@ function knightFrame(actor,scene){
   context.fillStyle=knightColors[clamp(c.v*1.5+24|0,0,255)];
   context.fillText(c.ch,x,y);
  }
+ if(strike>.28&&strike<.70)paintSwordTrail(context,strike);
  const reflection=knightMirror.getContext('2d');
  reflection.clearRect(0,0,KNIGHT_WIDTH,KNIGHT_HEIGHT);
  reflection.drawImage(knightSprite,0,0);
@@ -57,6 +58,20 @@ function knightFrame(actor,scene){
  reflection.fillRect(0,0,KNIGHT_WIDTH,KNIGHT_HEIGHT);
  reflection.globalCompositeOperation='source-over';
  return {depth,immersion};
+}
+
+function paintSwordTrail(context,progress){
+ const strength=smoothRange(.28,.39,progress)*(1-smoothRange(.52,.70,progress));
+ context.font='bold 6px monospace';
+ for(let i=9;i>=1;i--){
+  const sample=Math.max(.22,Math.min(.62,progress)-i*.012);
+  const {hand,blade}=strikePose(sample);
+  const point=add(loc(...hand),norm(loc(...blade)),.87);
+  const [x,y]=vert(point,[0,1,0],BLADE);
+  const alpha=strength*(1-i/11)*.65;
+  context.fillStyle='rgba(200,224,237,'+alpha+')';
+  context.fillText(i%3===0?'+':'.',x,y);
+ }
 }
 
 function drawKnightReflection(t,tile,actor,frame){

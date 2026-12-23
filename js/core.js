@@ -90,7 +90,7 @@ function generateProceduralStones(){
  }
 }
 
-const hero={x:80,y:45,face:0.9,phase:0,amp:0,grassImpulse:0};   // face: 0 = лицом к нам, PI/2 = вправо
+const hero={x:80,y:45,face:0.9,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0};   // face: 0 = лицом к нам, PI/2 = вправо
 generateProceduralStones();
 const cam={x:0,y:0},held=new Set(),mouse={x:0,y:0};
 let edit=false,tool=1;

@@ -23,6 +23,23 @@ button,input{font:inherit}
     cursor:pointer;
     box-shadow:0 3px 14px #05090795;
 }
+#game-actions{
+    position:fixed;
+    z-index:20;
+    left:146px;
+    bottom:20px;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:6px 13px;
+    max-width:calc(100vw - 160px);
+    color:#e4efe7;
+    font-size:12px;
+    text-shadow:0 1px 3px #020503;
+    pointer-events:none;
+}
+#game-actions span{white-space:nowrap}
+#ui[aria-expanded="true"] + #game-actions{display:none}
 kbd{
     display:inline-grid;
     min-width:21px;
@@ -146,6 +163,7 @@ kbd{
 }
 #ui:focus-visible,#editor-panel :focus-visible{outline:2px solid #c1e3cc;outline-offset:2px}
 @media (max-width:560px){
+    #game-actions{left:14px;bottom:56px;max-width:calc(100vw - 28px)}
     #editor-panel{top:auto;right:8px;bottom:8px;width:calc(100vw - 16px);max-height:min(610px,62dvh)}
     .editor-header,.editor-footer{padding:9px 12px}
     .editor-filters{padding:9px 12px}

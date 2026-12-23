@@ -6,17 +6,61 @@ const blocked=(x,y)=>map.objects.some(o=>{
 });
 const free=(x,y)=>x>6&&x<W-6&&y>12&&y<H-1&&(!blocked(x,y)||blocked(hero.x,hero.y));
 const key=(a,b)=>held.has(a)||held.has(b)?1:0;
+const ACTION_LENGTH={roll:.60,strike:.58};
+let requestedAction=null,recovery=0,rollX=0,rollY=0;
+
+function moveHero(dx,dy){
+ if(dx&&free(hero.x+dx,hero.y))hero.x+=dx;
+ if(dy&&free(hero.x,hero.y+dy))hero.y+=dy;
+}
+
 function update(dt){
  const ix=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),iy=key('KeyS','ArrowDown')-key('KeyW','ArrowUp');
  const len=Math.hypot(ix,iy)||1,ox=hero.x,oy=hero.y;
- if(ix&&free(hero.x+ix/len*19*dt,hero.y))hero.x+=ix/len*19*dt;
- if(iy&&free(hero.x,hero.y+iy/len*12*dt))hero.y+=iy/len*12*dt;
+ const depth=scenery?sampleWaterDepth(scenery.waterLayer.depth,hero.x,hero.y):0;
+ const wading=smoothRange(.4,12,depth);
+ recovery=Math.max(0,recovery-dt);
+ if(requestedAction&&!edit&&!hero.action&&!recovery&&(requestedAction!=='roll'||depth<5)){
+  hero.action=requestedAction;
+  hero.actionTime=0;
+  if(ix||iy){
+   const turn=Math.atan2(ix,iy)-hero.face;
+   hero.face+=Math.atan2(Math.sin(turn),Math.cos(turn));
+  }
+  rollX=Math.sin(hero.face);
+  rollY=Math.cos(hero.face);
+ }
+ requestedAction=null;
+ const runTarget=!hero.action&&(ix||iy)&&key('ShiftLeft','ShiftRight')?1-wading*.85:0;
+ hero.run+=(runTarget-hero.run)*Math.min(1,dt*11);
+ if(hero.action){
+  const duration=ACTION_LENGTH[hero.action],p=Math.min(1,(hero.actionTime+dt*.5)/duration);
+  if(hero.action==='roll'){
+   const push=Math.sin(p*Math.PI)**1.35*(1-wading*.62);
+   moveHero(rollX*45*push*dt,rollY*34*push*dt);
+  }else if(p>.25&&p<.53){
+   const lunge=Math.sin((p-.25)/.28*Math.PI)*(1-wading*.62);
+   moveHero(rollX*21*lunge*dt,rollY*15*lunge*dt);
+  }
+  hero.actionTime+=dt;
+  if(hero.actionTime>=duration){
+   hero.action=null;
+   hero.actionTime=0;
+   recovery=.10;
+  }
+ }else{
+  const speed=(1+hero.run*.78)*(1-wading*.25);
+  moveHero(ix/len*19*speed*dt,iy/len*12*speed*dt);
+  if(ix||iy){
+   const angle=Math.atan2(ix,iy)-hero.face;
+   hero.face+=clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-11*dt,11*dt);
+  }
+ }
  const dist=Math.hypot((hero.x-ox)*CW,(hero.y-oy)*CH);
- hero.phase+=dist/135*Math.PI*2;
- hero.amp+=((dist>.1?1:0)-hero.amp)*Math.min(1,dt*9);
+ hero.phase+=dist/(135+hero.run*25)*Math.PI*2;
+ hero.amp+=((dist>.1&&!hero.action?1:0)-hero.amp)*Math.min(1,dt*9);
  const grassTarget=dist>.1?Math.min(1.4,dist/Math.max(1,CW*.28)):0;
  hero.grassImpulse+=(grassTarget-hero.grassImpulse)*Math.min(1,dt*8);
- if(ix||iy){let d=Math.atan2(ix,iy)-hero.face;d=Math.atan2(Math.sin(d),Math.cos(d));hero.face+=clamp(d,-11*dt,11*dt)}
  F=[Math.sin(hero.face),0,Math.cos(hero.face)];R=[-F[2],0,F[0]];
 }
 
@@ -62,7 +106,9 @@ function loop(now){
  }
  const mix=acc/STEP;
  const blend=key=>previousActor[key]+(hero[key]-previousActor[key])*mix;
+ const action=hero.action||previousActor.action;
+ const actionTime=action?(previousActor.actionTime||0)*(1-mix)+(hero.action?hero.actionTime:ACTION_LENGTH[action])*mix:0;
  render(time-STEP+acc,{x:blend('x'),y:blend('y'),face:blend('face'),phase:blend('phase'),
-  amp:blend('amp'),grassImpulse:blend('grassImpulse')});
+  amp:blend('amp'),grassImpulse:blend('grassImpulse'),run:blend('run'),action,actionTime});
  requestAnimationFrame(loop);
 }

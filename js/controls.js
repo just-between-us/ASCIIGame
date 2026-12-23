@@ -188,7 +188,13 @@ addEventListener('keydown',e=>{
  if(e.target===search||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.code==='KeyE'&&!e.repeat){
   setEditor(!edit);
+  if(!edit)cv.focus({preventScroll:true});
   e.preventDefault();
+ }else if(!edit&&(e.code==='KeyF'||(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)))){
+  if(!e.repeat)requestedAction=e.code==='Space'?'roll':'strike';
+  e.preventDefault();
+ }else if(e.code==='ShiftLeft'||e.code==='ShiftRight'){
+  held.add(e.code);
  }else if(/^[0-9]$/.test(e.key)){
   selectTool(+e.key,true);
   e.preventDefault();
@@ -199,7 +205,10 @@ addEventListener('keydown',e=>{
  }
 });
 addEventListener('keyup',e=>held.delete(e.code));
-addEventListener('blur',()=>held.clear());
+addEventListener('blur',()=>{
+ held.clear();
+ requestedAction=null;
+});
 
 const cell=()=>({x:Math.floor(mouse.x/CW+cam.x),y:Math.floor(mouse.y/CH+cam.y)});
 const track=e=>{
@@ -236,7 +245,13 @@ function objectContains(object,point){
 cv.addEventListener('pointermove',track);
 cv.addEventListener('pointerleave',()=>{mouse.onCanvas=false});
 cv.addEventListener('click',e=>{
- if(!edit)return;
+ if(!edit){
+  if(e.button===0){
+   cv.focus({preventScroll:true});
+   requestedAction='strike';
+  }
+  return;
+ }
  track(e);
  cv.focus({preventScroll:true});
  const point=cell();
