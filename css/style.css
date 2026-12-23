@@ -1,0 +1,12 @@
+body{
+    margin: 0;
+    background: #05080d;
+    color: #9ab;
+    font: 14px monospace;
+    text-align: center
+}
+canvas{
+    max-width: 100%;
+    height: auto;
+    cursor: crosshair
+}
