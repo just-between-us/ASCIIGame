@@ -1,12 +1,12 @@
 ﻿const EDITOR_CATEGORIES=[
  {id:'plants',label:'Растения'}, {id:'rocks',label:'Камни'},
- {id:'buildings',label:'Постройки'}, {id:'terrain',label:'Ландшафт'}
+ {id:'buildings',label:'Постройки'}, {id:'terrain',label:'Ландшафт'}, {id:'camp',label:'Лагерь'}
 ];
 const EDITOR_CATALOG=[
  [1,{name:'Дуб',category:'plants',type:1,treeType:0,description:'Широкая крона'}],
  [10,{name:'Берёза',category:'plants',type:1,treeType:1,description:'Светлый ствол, редкая листва'}],
  [11,{name:'Ель',category:'plants',type:1,treeType:2,description:'Хвойная крона ярусами'}],
- [4,{name:'Куст',category:'plants',type:4}],
+ [4,{name:'Густой куст',category:'plants',type:BUSH,description:'Укрытие для персонажа'}],
  [2,{name:'Камень',category:'rocks',type:2}],
  [6,{name:'Скальный выступ',category:'rocks',type:2,rockType:0}],
  [7,{name:'Пластовая порода',category:'rocks',type:2,rockType:1}],
@@ -15,7 +15,13 @@ const EDITOR_CATALOG=[
  [3,{name:'Сруб',category:'buildings',type:3,houseType:0,description:'Бревенчатые стены и низкая крыша'}],
  [12,{name:'Каменный дом',category:'buildings',type:3,houseType:1,description:'Кладка и сланцевая крыша'}],
  [13,{name:'Фахверковый дом',category:'buildings',type:3,houseType:2,description:'Два этажа и деревянные балки'}],
- [5,{name:'Вода',category:'terrain'}]
+ [5,{name:'Вода',category:'terrain'}],
+ [14,{name:'Костёр',category:'camp',type:CAMPFIRE}],
+ [15,{name:'Брёвна',category:'camp',type:LOGS}],
+ [16,{name:'Тренировочная мишень',category:'camp',type:TARGET,description:'Выдерживает 10 попаданий'}],
+ [17,{name:'Палатка',category:'camp',type:TENT,description:'Полотняная палатка с растяжками'}],
+ [18,{name:'Факел',category:'camp',type:TORCH,description:'На высоком шесте с металлической оправой'}],
+ [19,{name:'Сундук',category:'camp',type:CHEST,description:'Внутри 12 монет'}]
 ];
 const EDITOR_TOOLS={0:{name:'Ластик'},...Object.fromEntries(EDITOR_CATALOG)};
 
@@ -27,7 +33,9 @@ editorPanel.setAttribute('aria-labelledby','editor-title');
 editorPanel.hidden=true;
 editorPanel.innerHTML=
  '<header class="editor-header"><h2 id="editor-title">Редактор сцены</h2>'+
- '<button class="editor-close" type="button" aria-label="Закрыть редактор">×</button></header>'+
+ '<div class="editor-header-actions">'+
+ '<button class="editor-restart" type="button" title="Начать прохождение заново, сохранив правки карты">Перезапуск</button>'+
+ '<button class="editor-close" type="button" aria-label="Закрыть редактор">×</button></div></header>'+
  '<div class="editor-filters">'+
  '<input class="editor-search" type="search" aria-label="Поиск по предметам" placeholder="Поиск по предметам" autocomplete="off">'+
  '<div class="editor-categories" role="group" aria-label="Категории"></div></div>'+
@@ -65,7 +73,12 @@ function makeThumbnail(id){
  const tile=5,point={x:75,y:53};
  const object=objectAt(point,id);
  const {canvas}=paintObjects(tile,[object]);
+ if(object.t===CAMPFIRE||object.t===TORCH)paintPropFlame(canvas.getContext('2d'),object,tile,.42);
  let width=24,height=18;
+ if(object.t===CAMPFIRE||object.t===LOGS||object.t===TARGET){width=13;height=13}
+ if(object.t===TARGET)height=16;
+ if(object.t===TORCH){width=9;height=25}
+ if(object.t===CHEST){width=13;height=9}
  if(object.t===1){
   const shape=treeShape(object);
   width=Math.max(shape.radius*2+2,shape.height+3);
@@ -177,6 +190,10 @@ editorToggle.addEventListener('click',()=>{
  setEditor(!edit);
 });
 closeEditor.addEventListener('click',()=>setEditor(false));
+editorPanel.querySelector('.editor-restart').addEventListener('click',()=>{
+ restartLevel();
+ setEditor(false);
+});
 eraser.addEventListener('click',()=>selectTool(0,false));
 search.addEventListener('input',showCatalog);
 
@@ -205,6 +222,9 @@ addEventListener('keydown',e=>{
  if(e.target===search||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.code==='KeyE'&&!e.repeat){
   setEditor(!edit);
+  e.preventDefault();
+ }else if(!edit&&e.code==='KeyR'){
+  if(!e.repeat)openNearbyChest();
   e.preventDefault();
  }else if(!edit&&(e.code==='KeyF'||(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)))){
   if(!e.repeat)requestedAction=e.code==='Space'?'roll':'strike';
@@ -241,6 +261,7 @@ function objectAt(point,id){
  if(treeType!=null)return {t:type,x,y,treeType,seed,scale:.92+rnd(seed,28)*.24};
  if(rockType!=null)return {t:type,x,y,procedural:true,rockType,seed,scale:.72+((x+y)%5)*.08};
  if(houseType!=null)return {t:type,x,y,houseType,seed};
+ if(type===CHEST)return {t:type,x,y,loot:[{item:'coin',amount:12}]};
  return {t:type,x,y};
 }
 
@@ -280,7 +301,11 @@ cv.addEventListener('click',e=>{
  }else if(tool===0){
   map.objects=map.objects.filter(object=>!objectContains(object,point));
   for(let dy=-3;dy<=3;dy++)for(let dx=-6;dx<=6;dx++)water.delete((point.x+dx)+','+(point.y+dy));
- }else map.objects.push(objectAt(point,tool));
+ }else{
+  const object=objectAt(point,tool);
+  if(object.t===CHEST)object.id=newChestId();
+  map.objects.push(object);
+ }
  invalidateScenery();
  save();
 });

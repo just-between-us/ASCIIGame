@@ -27,71 +27,20 @@ const rnd=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.flo
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // объекты: полуширина, высота, увеличение, ширина препятствия, форма, символы, цвет
+const BUSH=4,CAMPFIRE=5,LOGS=6,TARGET=7,TENT=8,TORCH=9,CHEST=10;
 const TYPES={
  1:{name:'дерево',rx:6,h:14,size:2,  block:3, chars:'&%@#',col:[70,150,80],shape:(dx,dy)=>dy<3?Math.abs(dx)<2:(dx/6)**2+((dy-8)/6)**2<1},
  2:{name:'камень',rx:5,h:7,size:1.3,block:6,chars:'#W8M',col:[94,101,91],shape:(dx,dy)=>(dx/5.5)**2+((dy-3)/4)**2<1},
  3:{name:'дом',   rx:8,h:12,size:2.2,block:18,chars:'=H|#',col:[170,125,80],shape:(dx,dy)=>dy<7?!(Math.abs(dx)<2&&dy<5):Math.abs(dx)<=8-(dy-7)*1.7},
- 4:{name:'куст',  rx:3,h:4, size:1.3,block:3, chars:'*%&',col:[90,185,90],shape:(dx,dy)=>(dx/3.5)**2+((dy-1)/2.8)**2<1}
+ [BUSH]:{rx:9,h:12,size:1,block:0},
+ [CAMPFIRE]:{rx:4,h:3,size:1,block:2.6},
+ [LOGS]:{rx:5,h:3,size:1,block:3.9},
+ [TARGET]:{rx:3,h:13,size:1,block:1.4},
+ [TENT]:{rx:10,h:11,size:1,block:6.5},
+ [TORCH]:{rx:2,h:19,size:1,block:.55},
+ [CHEST]:{rx:6,h:6,size:1,block:3.6}
 };
 
-const defaultMap={
- objects:[
-  {t:2,x:38,y:43,procedural:true,rockType:0,seed:1103,scale:.92},
-  {t:2,x:57,y:49,procedural:true,rockType:1,seed:2207,scale:.78},
-  {t:2,x:79,y:41,procedural:true,rockType:2,seed:3301,scale:.86},
-  {t:2,x:101,y:48,procedural:true,rockType:3,seed:4409,scale:.72},
-  {t:1,x:24,y:48,treeType:0,seed:5511,scale:1.14},
-  {t:1,x:123,y:45,treeType:1,seed:6619,scale:1.05},
-  {t:1,x:54,y:39,treeType:2,seed:7723,scale:.92},
-  {t:3,x:87,y:30,houseType:0,seed:8397}
- ],
- water:[]
-};
-for(let x=0;x<W;x++){const top=Math.round(50+Math.sin(x/14)*4);for(let y=top;y<H;y++)defaultMap.water.push(x+','+y)}
-let map=defaultMap;
-try{
- const stored=JSON.parse(localStorage.getItem('map'));
- if(stored&&Array.isArray(stored.water)){
-   const objects=Array.isArray(stored.objects)?stored.objects.filter(o=>o&&TYPES[o.t]):[...defaultMap.objects];
-   if(stored.version!==1){
-    for(const type of [1,2])if(!objects.some(o=>o.t===type))objects.push(...defaultMap.objects.filter(o=>o.t===type));
-    for(const object of objects){
-     const original=defaultMap.objects.find(o=>o.t===1&&o.x===object.x&&o.y===object.y&&o.seed===object.seed);
-     if(original&&object.t===1&&object.treeType==null)object.treeType=original.treeType;
-    }
-   }
-   map={objects,water:stored.water};
- }
-}catch(e){}
-let water=new Set(map.water);
-const save=()=>{try{localStorage.setItem('map',JSON.stringify({version:1,objects:map.objects,water:[...water]}))}catch(e){}};
-
-// Детминированная генерация валунов и крупных камней на суше.
-function generateProceduralStones(){
- // Основная сцена намеренно очищена и не пересоздаёт объекты.
- return;
- if(map.objects.some(o=>o.procedural))return;
- let attempts=0;
- while(attempts<500&&map.objects.filter(o=>o.procedural).length<14){
-  const n=rnd(attempts,73);
-  const x=10+(rnd(attempts,149)*130|0);
-  const y=14+(rnd(attempts,227)*34|0);
-  const tooClose=map.objects.some(o=>Math.hypot(o.x-x,(o.y-y)*.75)<(o.t===2?8:14));
-  const nearHero=Math.hypot(hero.x-x,(hero.y-y)*.75)<12;
-  if(!water.has(x+','+y)&&!tooClose&&!nearHero){
-   map.objects.push({
-    t:2,x,y,
-    procedural:true,
-    seed:(n*1000000|0)+(attempts*977),
-    scale:.48+rnd(attempts,811)*.92
-   });
-  }
-  attempts++;
- }
-}
-
-const hero={x:80,y:45,face:0.9,phase:0,amp:0,grassImpulse:0,run:0,action:null,actionTime:0};   // face: 0 = лицом к нам, PI/2 = вправо
-generateProceduralStones();
 const cam={x:0,y:0},held=new Set(),mouse={x:0,y:0};
 let edit=false,tool=1;
 
@@ -107,19 +56,10 @@ function makeObjectBuffers(){
 }
 
 function drawObject(o,buffers){
- const {put,solid,front}=buffers;
- const T=TYPES[o.t],k=T.size,rx=Math.round(T.rx*k),h=Math.round(T.h*k);
  if(o.t===2){drawProceduralRock(o,buffers);return}
  if(o.t===1){drawProceduralTree(o,buffers);return}
  if(o.t===3){drawProceduralHouse(o,buffers);return}
- for(let dy=0;dy<h;dy++)for(let dx=-rx;dx<=rx;dx++){
-  if(!T.shape(dx/k,dy/k))continue;
-  const x=o.x+dx,y=o.y-dy,n=rnd(x,y);
-  if(x<0||y<0||x>=W||y>=H)continue;
-  const light=0.55+0.5*dy/h-dx/rx*0.2+n*0.2;
-  put(x,y,T.chars[n*T.chars.length|0],...T.col.map(c=>c*light|0));
-  solid[y*W+x]=1;front[y*W+x]=o.y;
- }
+ drawCampProp(o,buffers);
 }
 
 const ROCK_PROFILES=[

@@ -1,13 +1,22 @@
 // ================= ДВИЖЕНИЕ =================
-const blocked=(x,y)=>map.objects.some(o=>{
+function objectBlocks(o,x,y){
+ if(o.t===BUSH)return false;
+ if(o.t===TARGET&&!targetState(o).hp)return false;
  if(o.t!==3)return Math.abs(o.x-x)<=TYPES[o.t].block&&y<=o.y+1&&y>o.y-3;
  const {left,right,scale,rise}=houseShape(o);
  return x>=o.x+left*scale&&x<=o.x+right*scale&&y<=o.y+1&&y>o.y-rise*scale-2;
-});
+}
+const blocked=(x,y)=>map.objects.some(o=>objectBlocks(o,x,y));
 const free=(x,y)=>x>6&&x<W-6&&y>12&&y<H-1&&(!blocked(x,y)||blocked(hero.x,hero.y));
 const key=(a,b)=>held.has(a)||held.has(b)?1:0;
 const ACTION_LENGTH={roll:.60,strike:.58};
-let requestedAction=null,recovery=0,rollX=0,rollY=0;
+const STRIKE_CONTACT=ACTION_LENGTH.strike*.43;
+let requestedAction=null,recovery=0,actionX=0,actionY=0;
+const stealthStatus=document.getElementById('stealth-status');
+
+function isInCover(x,y,objects){
+ return objects.some(o=>((x-o.x)/6.7)**2+((y-o.y+2.2)/3.45)**2<=1);
+}
 
 function moveHero(dx,dy){
  if(dx&&free(hero.x+dx,hero.y))hero.x+=dx;
@@ -27,8 +36,8 @@ function update(dt){
    const turn=Math.atan2(ix,iy)-hero.face;
    hero.face+=Math.atan2(Math.sin(turn),Math.cos(turn));
   }
-  rollX=Math.sin(hero.face);
-  rollY=Math.cos(hero.face);
+  actionX=Math.sin(hero.face);
+  actionY=Math.cos(hero.face);
  }
  requestedAction=null;
  const runTarget=!hero.action&&(ix||iy)&&key('ShiftLeft','ShiftRight')?1-wading*.85:0;
@@ -37,11 +46,13 @@ function update(dt){
   const duration=ACTION_LENGTH[hero.action],p=Math.min(1,(hero.actionTime+dt*.5)/duration);
   if(hero.action==='roll'){
    const push=Math.sin(p*Math.PI)**1.35*(1-wading*.62);
-   moveHero(rollX*45*push*dt,rollY*34*push*dt);
+   moveHero(actionX*45*push*dt,actionY*34*push*dt);
   }else if(p>.25&&p<.53){
    const lunge=Math.sin((p-.25)/.28*Math.PI)*(1-wading*.62);
-   moveHero(rollX*21*lunge*dt,rollY*15*lunge*dt);
+   moveHero(actionX*21*lunge*dt,actionY*15*lunge*dt);
   }
+  if(hero.action==='strike'&&!edit&&hero.actionTime<STRIKE_CONTACT&&hero.actionTime+dt>=STRIKE_CONTACT)
+   applySwordHit(actionX,actionY,time);
   hero.actionTime+=dt;
   if(hero.actionTime>=duration){
    hero.action=null;
@@ -61,13 +72,21 @@ function update(dt){
  hero.amp+=((dist>.1&&!hero.action?1:0)-hero.amp)*Math.min(1,dt*9);
  const grassTarget=dist>.1?Math.min(1.4,dist/Math.max(1,CW*.28)):0;
  hero.grassImpulse+=(grassTarget-hero.grassImpulse)*Math.min(1,dt*8);
+ hero.concealed=Boolean(!hero.action&&!recovery&&!runTarget&&wading<.15&&scenery&&
+  isInCover(hero.x,hero.y,scenery.cover));
+ hero.concealment+=((hero.concealed?1:0)-hero.concealment)*Math.min(1,dt*16);
+ updateLesson(hero.x-ox,hero.y-oy);
  F=[Math.sin(hero.face),0,Math.cos(hero.face)];R=[-F[2],0,F[0]];
 }
 
 // ================= КАДР =================
 function render(t,actor=hero){
  const scene=getScenery(),tile=scene.tile;
+ const lesson=activeLesson();
+ updateLevelHUD(t,lesson);
  const knight=knightFrame(actor,scene);
+ const showCover=hero.concealed&&!edit;
+ if(stealthStatus.hidden===showCover)stealthStatus.hidden=!showCover;
  cam.x=clamp(actor.x-VW/2,0,W-VW);
  cam.y=clamp(actor.y-6-VH/2,0,H-VH);
  g.fillStyle='#070b12';
@@ -77,7 +96,7 @@ function render(t,actor=hero){
  g.scale(CW/tile,CH/tile);
  g.drawImage(scene.ground,0,0);
  drawWater(t,scene,actor,knight);
- const shadow=1-smoothRange(-1,1,knight.depth);
+ const shadow=(1-smoothRange(-1,1,knight.depth))*(1-actor.concealment*.78);
  if(shadow>0){
   g.fillStyle='rgba(3,8,11,'+shadow*.48+')';
   g.beginPath();
@@ -86,6 +105,9 @@ function render(t,actor=hero){
  }
  g.drawImage(scene.objects.canvas,0,0);
  drawGrass(t,scene,actor);
+ drawCamp(t,tile,scene.camp,actor);
+ drawButterflies(t,tile);
+ drawLessonMarker(t,tile,lesson);
  drawObjectPreview(tile);
  g.restore();
  drawHero(actor,scene,knight);
@@ -94,6 +116,20 @@ function render(t,actor=hero){
 const STEP=1/60;
 const previousActor={...hero};
 let last=null,acc=0,time=0;
+
+function restartLevel(){
+ resetLevelProgress();
+ held.clear();
+ requestedAction=null;
+ recovery=actionX=actionY=0;
+ cloth.length=0;
+ for(const object of map.objects)if(object.t===TARGET)targetStates.delete(object);
+ Object.assign(hero,initialHero);
+ Object.assign(previousActor,hero);
+ last=null;
+ acc=time=0;
+}
+
 function loop(now){
  if(last!==null)acc+=Math.min(.1,(now-last)/1000);else acc=STEP;
  last=now;
@@ -109,6 +145,6 @@ function loop(now){
  const action=hero.action||previousActor.action;
  const actionTime=action?(previousActor.actionTime||0)*(1-mix)+(hero.action?hero.actionTime:ACTION_LENGTH[action])*mix:0;
  render(time-STEP+acc,{x:blend('x'),y:blend('y'),face:blend('face'),phase:blend('phase'),
-  amp:blend('amp'),grassImpulse:blend('grassImpulse'),run:blend('run'),action,actionTime});
+  amp:blend('amp'),grassImpulse:blend('grassImpulse'),run:blend('run'),concealment:blend('concealment'),action,actionTime});
  requestAnimationFrame(loop);
 }

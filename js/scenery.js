@@ -43,14 +43,15 @@ function paintObjects(tile,objects,canvas=makeLayer(W*tile,H*tile)){
  context.textBaseline='top';
  function paintCell(cell,x,y,solidCell){
   const px=x*tile,py=y*tile;
-  if(cell.tree||cell.house){
+  if(cell.tree||cell.house||cell.prop){
    if(cell.under)paintCell(cell.under,x,y,true);
    if(cell.tree){
     context.font='bold '+(tile/TREE_DETAIL*1.50)+'px monospace';
     paintTreeCell(context,cell,px,py,tile);
    }else{
-    context.font='bold '+(tile/HOUSE_DETAIL*1.35)+'px monospace';
-    paintHouseCell(context,cell.house,px,py,tile);
+    const unit=tile/(cell.house?HOUSE_DETAIL:PROP_DETAIL);
+    context.font='bold '+(unit*1.35)+'px monospace';
+    paintMaterialCell(context,cell.house||cell.prop,px,py,unit);
    }
    return;
   }
@@ -73,6 +74,12 @@ function paintObjects(tile,objects,canvas=makeLayer(W*tile,H*tile)){
  return {canvas,solid:buffers.solid,front:buffers.front};
 }
 
+function clearingAmount(x,y){
+ const {x:cx,y:cy,rx,ry}=currentLevel.clearing;
+ const radial=((x-cx)/rx)**2+((y-cy)/ry)**2;
+ return 1-smoothRange(.27,1.22,radial);
+}
+
 function paintGround(tile){
  const canvas=makeLayer(W*tile,H*tile),context=canvas.getContext('2d');
  context.fillStyle='#0a1612';
@@ -81,7 +88,13 @@ function paintGround(tile){
  context.font=(tile*.92)+'px monospace';
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const fleck=rnd(x+311,y*7),shade=rnd(x,y);
-  context.fillStyle=shade>.993?'#647e62':shade>.72?'#274537':'#173328';
+  const open=clearingAmount(x,y);
+  if(open>.06){
+   const mix=open*(.79+shade*.21);
+   context.fillStyle='rgb('+(10+mix*16|0)+','+(22+mix*17|0)+','+(18+mix*7|0)+')';
+   context.fillRect(x*tile,y*tile,tile,tile);
+  }
+  context.fillStyle=shade>.993?'#647e62':shade>.72?'#274537':'#213729';
   context.fillText(fleck>.90?',':fleck>.61?':':'.',x*tile,y*tile);
  }
  return canvas;
@@ -143,7 +156,8 @@ function paintGrass(tile,wet,objects){
   const field=Math.sin(x*.17+y*.26)+Math.sin(x*.33-y*.16)*.45+
    Math.sin(x*.06-y*.37+.7)*.4;
   const shore=y<H-1&&wet[i+W];
-  if(n>(shore?.52:clamp(.65+field*.26,.29,.94)))continue;
+  const density=(shore?.52:clamp(.65+field*.26,.29,.94))*(1-clearingAmount(x,y)*.66);
+  if(n>density)continue;
   const flora=rnd(x*347+17,y*521+29);
   const shape=flora>.983?11:flora>.961?10:flora>.926?9:(rnd(x*59,y*83)*9)|0;
   const gx=x+.25+(rnd(x*47,y*53)-.5)*.84;
@@ -193,7 +207,10 @@ function getScenery(){
  const wet=new Uint8Array(W*H);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)wet[y*W+x]=water.has(x+','+y);
  const ground=paintGround(tile);
- const objects=paintObjects(tile,[...map.objects].sort((a,b)=>a.y-b.y));
+ const ordered=[...map.objects].sort((a,b)=>a.y-b.y);
+ const objects=paintObjects(tile,ordered.filter(object=>object.t!==TARGET&&object.t!==CHEST));
+ const camp=ordered.filter(object=>object.t===CAMPFIRE||object.t===TARGET||object.t===TORCH||object.t===CHEST);
+ const cover=ordered.filter(object=>object.t===BUSH);
  const grass=paintGrass(tile,wet,objects);
  const reflectedLand=makeLayer(ground.width,ground.height);
  const reflection=reflectedLand.getContext('2d');
@@ -202,7 +219,7 @@ function getScenery(){
  reflection.globalAlpha=.49;
  reflection.drawImage(grass.frames[2],0,0);
  const waterLayer=paintWater(tile,wet,reflectedLand);
- scenery={tile,wet,objects,ground,grass,waterLayer};
+ scenery={tile,wet,objects,ground,grass,waterLayer,camp,cover};
  return scenery;
 }
 
@@ -213,7 +230,9 @@ function drawObjectPreview(tile){
  const key=tool+':'+point.x+':'+point.y;
  if(preview?.tile!==tile)preview={tile,key:'',canvas:makeLayer(W*tile,H*tile)};
  if(preview.key!==key){
-  paintObjects(tile,[objectAt(point,tool)],preview.canvas);
+  const object=objectAt(point,tool);
+  paintObjects(tile,[object],preview.canvas);
+  if(object.t===CAMPFIRE||object.t===TORCH)paintPropFlame(preview.canvas.getContext('2d'),object,tile,.42);
   preview.key=key;
  }
  g.globalAlpha=.6;

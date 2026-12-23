@@ -11,7 +11,7 @@ function houseShape(object){
  const left=-style.width/2,right=left+style.width,peak=left+style.width*.47;
  const rise=style.depth*.53;
  const eave=style.wall, ridge=eave+style.roof;
- const scale=object.scale??1;
+ const scale=(object.scale??1)*1.58;
  return {style,type,left,right,peak,rise,eave,ridge,scale,
   minX:left-1,maxX:right+style.depth+1,maxY:ridge+rise+3};
 }
@@ -111,8 +111,7 @@ function drawProceduralHouse(object,{cells,solid,front}){
  }
 }
 
-function paintHouseCell(context,samples,x,y,tile){
- const unit=tile/HOUSE_DETAIL;
+function paintMaterialCell(context,samples,x,y,unit){
  for(const {sx,sy,ch,color,light} of samples){
   const px=x+sx*unit,py=y+sy*unit;
   const [r,g,b]=color.map(channel=>Math.min(255,channel*light|0));
