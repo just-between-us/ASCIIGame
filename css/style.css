@@ -125,14 +125,14 @@ kbd{
 .editor-header{border-bottom:1px solid var(--panel-line)}
 .editor-header h2{margin:0;font-size:19px;font-weight:650;letter-spacing:-.02em}
 .editor-header-actions{display:flex;align-items:center;gap:7px}
-.editor-close,.editor-eraser,.editor-restart,.editor-categories button{
+.editor-close,.editor-eraser,.editor-restart,.editor-new-game,.editor-categories button{
     border:1px solid #3c5347;
     border-radius:6px;
     background:#1b2a23;
     color:#e4eee6;
     cursor:pointer;
 }
-.editor-restart{padding:6px 8px;font-size:13px;white-space:nowrap}
+.editor-restart,.editor-new-game{padding:6px 8px;font-size:13px;white-space:nowrap}
 .editor-close{
     flex:none;
     width:34px;
@@ -204,7 +204,7 @@ kbd{
 .editor-selection{display:grid;gap:2px;min-width:0}
 .editor-selection strong{font-weight:650;overflow-wrap:anywhere}
 .editor-eraser{display:flex;align-items:center;gap:8px;padding:7px 9px;white-space:nowrap}
-#ui:hover,.editor-close:hover,.editor-eraser:hover,.editor-restart:hover,.editor-categories button:hover,.editor-tool:hover{background:#263b30}
+#ui:hover,.editor-close:hover,.editor-eraser:hover,.editor-restart:hover,.editor-new-game:hover,.editor-categories button:hover,.editor-tool:hover{background:#263b30}
 .editor-eraser[aria-pressed="true"],.editor-categories button[aria-pressed="true"],.editor-tool[aria-pressed="true"]{
     border-color:#8bb69b;
     background:#294839;
@@ -213,6 +213,9 @@ kbd{
 @media (max-width:560px){
     #editor-panel{top:auto;right:8px;bottom:8px;width:calc(100vw - 16px);max-height:min(610px,62dvh)}
     .editor-header,.editor-footer{padding:9px 12px}
+    .editor-header{align-items:flex-start;flex-wrap:wrap;gap:8px}
+    .editor-header h2{flex:1 1 100%}
+    .editor-header-actions{width:100%;justify-content:flex-end}
     .editor-filters{padding:9px 12px}
     .editor-catalog{padding-right:12px;padding-left:12px}
 }

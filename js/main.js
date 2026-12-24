@@ -1,5 +1,7 @@
 // ================= ДВИЖЕНИЕ =================
 function objectBlocks(o,x,y){
+ if(o.t===PATH||o.t===GRANDMA)return false;
+ if(o.t===BENCH)return Math.abs(o.x-x)<=4.4&&y<=o.y-.5&&y>o.y-11.5;
  if(o.t===BUSH)return false;
  if(o.t===TARGET&&!targetState(o).hp)return false;
  if(o.t===WELL)return Math.abs(o.x-x)<=TYPES[WELL].block&&y<=o.y+3&&y>o.y-1;
@@ -121,6 +123,7 @@ function render(t,actor=hero){
  if(towerRoof&&actor.y>TOWER_ROOF_RESONATOR.y)drawTowerRoofResonator(t,tile);
  drawForgeCanopies(t,tile,scene.camp,actor,true);
  drawSmiths(t,tile,scene.camp,actor,true);
+ drawGrandmas(t,tile,map.objects,actor,true);
  g.restore();
  drawHero(actor,scene,knight);
  // Кузнец, навес и предпросмотр редактора учитывают глубину относительно героя.
@@ -130,6 +133,7 @@ function render(t,actor=hero){
  if(towerRoof)drawTowerRoofForeground(t,tile,actor);
  if(towerRoof&&actor.y<=TOWER_ROOF_RESONATOR.y)drawTowerRoofResonator(t,tile);
  drawSmiths(t,tile,scene.camp,actor,false);
+ drawGrandmas(t,tile,map.objects,actor,false);
  drawForgeCanopies(t,tile,scene.camp,actor,false);
  drawObjectPreview(tile);
  g.restore();

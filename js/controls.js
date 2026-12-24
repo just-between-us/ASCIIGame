@@ -26,7 +26,9 @@ const EDITOR_CATALOG=[
  [20,{name:'Колодец',category:'village',type:WELL,description:'Сердце деревни и источник резонанса'}],
  [21,{name:'Кузня',category:'village',type:FORGE,description:'Мастерская с открытым двором и оружейной стойкой'}],
  [22,{name:'Пекарня',category:'village',type:BAKERY,description:'Дом под углом, уличная печь и прилавок с хлебом'}],
- [23,{name:'Башня-Маяк',category:'village',type:TOWER,description:'Замшелая каменная труба и древние руины'}]
+ [23,{name:'Башня-Маяк',category:'village',type:TOWER,description:'Замшелая каменная труба и древние руины'}],
+ [24,{name:'Тропинка',category:'terrain',type:PATH,description:'Укатывает траву и соединяется с соседними участками'}],
+ [25,{name:'Скамейка',category:'village',type:BENCH,description:'Деревянная скамья с каменными опорами'}]
 ];
 const EDITOR_TOOLS={0:{name:'Ластик'},...Object.fromEntries(EDITOR_CATALOG)};
 
@@ -40,6 +42,7 @@ editorPanel.innerHTML=
  '<header class="editor-header"><h2 id="editor-title">Редактор сцены</h2>'+
  '<div class="editor-header-actions">'+
  '<button class="editor-restart" type="button" title="Начать прохождение заново, сохранив правки карты">Перезапуск</button>'+
+ '<button class="editor-new-game" type="button" title="Сбросить прогресс и сундуки, начать первый уровень; карта редактора сохранится">Новая игра</button>'+
  '<button class="editor-close" type="button" aria-label="Закрыть редактор">×</button></div></header>'+
  '<div class="editor-filters">'+
  '<input class="editor-search" type="search" aria-label="Поиск по предметам" placeholder="Поиск по предметам" autocomplete="off">'+
@@ -85,6 +88,8 @@ function makeThumbnail(id){
  if(object.t===TARGET)height=16;
  if(object.t===TORCH){width=9;height=25}
  if(object.t===CHEST){width=13;height=9}
+ if(object.t===PATH){width=9;height=6}
+ if(object.t===BENCH){width=13;height=13}
  if(object.t===WELL){width=16;height=13}
  if(object.t===FORGE){width=68;height=42}
  if(object.t===BAKERY){width=54;height=52}
@@ -204,6 +209,10 @@ editorPanel.querySelector('.editor-restart').addEventListener('click',()=>{
  restartLevel();
  setEditor(false);
 });
+editorPanel.querySelector('.editor-new-game').addEventListener('click',()=>{
+ startNewGame();
+ setEditor(false);
+});
 eraser.addEventListener('click',()=>selectTool(0,false));
 search.addEventListener('input',showCatalog);
 
@@ -275,6 +284,7 @@ function objectAt(point,id){
  if(treeType!=null)return {t:type,x,y,treeType,seed,scale:.92+rnd(seed,28)*.24};
  if(rockType!=null)return {t:type,x,y,procedural:true,rockType,seed,scale:.72+((x+y)%5)*.08};
  if(houseType!=null)return {t:type,x,y,houseType,seed};
+ if(type===PATH)return {t:type,x,y,seed};
  if(type===CHEST)return {t:type,x,y,loot:[{item:'coin',amount:12}]};
  return {t:type,x,y};
 }
@@ -288,6 +298,7 @@ function objectContains(object,point){
  }
  if(object.t===BAKERY)return bakeryCells().some(c=>object.x+c.dx===point.x&&object.y+c.dy===point.y);
  const dy=object.y-point.y,dx=point.x-object.x;
+ if(object.t===PATH)return Math.hypot(dx/2.9,(dy-.05)/1.55)<=1.08;
  if(object.t===2){
   const dimensions=rockDimensions(object);
   if(dy<0||dy>=dimensions.height)return false;

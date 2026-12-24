@@ -47,6 +47,41 @@ function applySwordHit(directionX,directionY,t){
 }
 
 function campPropSample(object,x,up,n){
+ if(object.t===GRANDMA)return;
+ if(object.t===PATH){
+  const seed=object.seed??object.x*31+object.y*47;
+  const width=2.85+(rnd(seed,7)-.5)*.34,height=1.55+(rnd(seed,11)-.5)*.18;
+  const edge=Math.hypot(x/width,(up-.05)/height);
+  if(edge>1+(n-.5)*.12)return;
+  const rim=edge>.78,stone=n>.90||rim&&n>.72;
+  const color=stone?[119,112,91]:rim?[91,74,57]:[112,82,56];
+  const glyph=stone?(n>.6?'o':':'):rim?(n>.55?'.':','):
+   n>.83?'=':n>.58?';':n>.28?':':'.';
+  return {ch:glyph,color,light:(rim?.67:.78)+n*.28-(Math.abs(x)/width)*.07};
+ }
+ if(object.t===BENCH){
+  const wood=[132,87,52],edge=[166,119,73],iron=[104,111,105],moss=[68,105,68];
+  const slat=(cy,half=4.2)=>Math.abs(up-cy)<.53&&Math.abs(x)<=half;
+  if(slat(6.3,4.8)){
+   const end=Math.abs(x)>4.25;
+   return {ch:end?'#':n>.67?'=':n>.34?'-':'_',color:end?edge:wood,
+    light:(end?.92:.78)+n*.28-Math.abs(x)*.02};
+  }
+  if((Math.abs(x-3.75)<.43||Math.abs(x+3.75)<.43)&&up>=6.4&&up<11.2)
+   return {ch:up>10.5?'#':n>.6?'|':'I',color:up>10.4?edge:wood,light:.76+n*.3};
+  if(slat(8.15,3.65)||slat(10.0,3.85)){
+   const lichen=n>.80&&up>9.7;
+   return {ch:lichen?'*':n>.63?'=':n>.3?'-':'_',color:lichen?moss:wood,
+    light:(lichen?.72:.8)+n*.26};
+  }
+  if((Math.abs(x-3.35)<.48||Math.abs(x+3.35)<.48)&&up>=.35&&up<5.8)
+   return {ch:up<1?'#':n>.6?'|':'l',color:up<1?iron:wood,light:.71+n*.28};
+  if(Math.abs(x)<3.3&&Math.abs(up-3.25)<.42)
+   return {ch:n>.65?'=':'_',color:n>.85?iron:wood,light:.75+n*.3};
+  if(Math.abs(x-4.15)<.42&&up<1.15&&up>=.1||Math.abs(x+4.15)<.42&&up<1.15&&up>=.1)
+   return {ch:n>.55?'o':'.',color:[104,108,94],light:.66+n*.25};
+  return;
+ }
  if(object.t===WELL){
   const ax=Math.abs(x);
   const roof=10.4-ax*.55;
@@ -186,7 +221,9 @@ function drawCampProp(object,{cells,front,solid}){
   if(!samples.length)continue;
   const i=y*W+x;
   cells[i]={prop:samples,under:cells[i]};
-  if(y<=object.y&&object.t!==TARGET){
+  if(object.t===PATH){
+   solid[i]=1;
+  }else if(y<=object.y&&object.t!==TARGET){
    solid[i]=1;
    if(object.t!==BUSH)front[i]=object.y;
   }

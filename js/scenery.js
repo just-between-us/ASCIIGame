@@ -213,7 +213,8 @@ function getScenery(){
  const wet=new Uint8Array(W*H);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)wet[y*W+x]=water.has(x+','+y);
  const ground=paintGround(tile);
- const ordered=[...map.objects].sort((a,b)=>(a.t===TOWER?-1:0)-(b.t===TOWER?-1:0)||a.y-b.y);
+ const priority=object=>object.t===PATH?-2:object.t===TOWER?-1:0;
+ const ordered=[...map.objects].sort((a,b)=>priority(a)-priority(b)||a.y-b.y);
  const objects=paintObjects(tile,ordered.filter(object=>object.t!==TARGET&&object.t!==CHEST));
  const camp=ordered.filter(object=>object.t===CAMPFIRE||object.t===TARGET||object.t===TORCH||object.t===CHEST||object.t===WELL||object.t===FORGE||object.t===BAKERY||object.t===TOWER);
  const cover=ordered.filter(object=>object.t===BUSH);
