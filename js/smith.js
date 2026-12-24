@@ -68,9 +68,10 @@ function nearbySmith(x, y) {
   return chosen;
 }
 
-function talkToSmith() {
+function talkToSmith(forge) {
   const line = SMITH_LINES[smithLine];
   smithLine = (smithLine + 1) % SMITH_LINES.length;
+  revealForgeCanopy(forge);
   return line;
 }
 

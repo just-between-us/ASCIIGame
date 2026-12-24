@@ -349,16 +349,25 @@ function paintForgeCanopy(context, object, tile, alpha = 1) {
 function forgeCanopyOpacity(object, actor, t) {
   let state = forgeCanopyStates.get(object);
   if (!state) {
-    state = { opacity: 1, time: t };
+    state = { opacity: 1, time: t, revealed: false };
     forgeCanopyStates.set(object, state);
   }
   const dx = actor.x - object.x,
     up = object.y - actor.y;
-  const target = dx >= -4 && dx <= 32 && up >= -1.5 && up <= 13 ? 0.12 : 1;
+  const target = state.revealed || (dx >= -4 && dx <= 32 && up >= -1.5 && up <= 13) ? 0.12 : 1;
   const dt = clamp(t - state.time, 0, 0.12);
   state.time = t;
   state.opacity += (target - state.opacity) * (1 - Math.exp(-dt * 10));
   return state.opacity;
+}
+
+function revealForgeCanopy(object) {
+  let state = forgeCanopyStates.get(object);
+  if (!state) {
+    state = { opacity: 1, time: 0, revealed: false };
+    forgeCanopyStates.set(object, state);
+  }
+  state.revealed = true;
 }
 
 // behind=true: герой стоит перед кузней, навес рисуется за ним. Иначе поверх него.

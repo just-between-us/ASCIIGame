@@ -318,9 +318,11 @@ function drawTowerRoofClouds(t, tile) {
 }
 
 function drawTowerRoofLightning(t, tile) {
+  const upgradedStrike =
+    typeof towerResonatorUpgradeFlashUntil === 'number' && t < towerResonatorUpgradeFlashUntil;
   const period = 6.8,
     offset = 4,
-    elapsed = (t + offset) % period;
+    elapsed = upgradedStrike ? 0.1 : (t + offset) % period;
   const strikeTimes = [0, 0.3, 0.68, 1.06],
     strikeLength = 0.22;
   let strike = -1,
@@ -780,13 +782,21 @@ function drawTowerRoofResonator(t, tile) {
     feet = TOWER_ROOF_RESONATOR.y * tile;
   if (towerResonatorSprite?.tile !== tile) towerResonatorSprite = makeTowerResonatorSprite(tile);
   const scale = TOWER_RESONATOR_SCALE;
-  const pulse = 0.5 + 0.5 * Math.sin(t * 1.8);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 1.8),
+    upgraded = Boolean(towerResonatorUpgraded);
   g.save();
   g.globalCompositeOperation = 'screen';
   const glowY = feet - tile * 7.2 * scale;
-  const glow = g.createRadialGradient(x, glowY, 0, x, glowY, tile * (10 + pulse * 2) * scale);
-  glow.addColorStop(0, 'rgba(118,205,206,.34)');
-  glow.addColorStop(0.42, 'rgba(78,157,164,.16)');
+  const glow = g.createRadialGradient(
+    x,
+    glowY,
+    0,
+    x,
+    glowY,
+    tile * (10 + pulse * 2) * scale * (upgraded ? 1.55 : 1)
+  );
+  glow.addColorStop(0, upgraded ? 'rgba(118,205,206,.58)' : 'rgba(118,205,206,.34)');
+  glow.addColorStop(0.42, upgraded ? 'rgba(78,157,164,.30)' : 'rgba(78,157,164,.16)');
   glow.addColorStop(1, 'rgba(55,115,126,0)');
   g.fillStyle = glow;
   g.fillRect(x - tile * 14 * scale, feet - tile * 19 * scale, tile * 28 * scale, tile * 20 * scale);

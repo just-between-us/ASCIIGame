@@ -52,6 +52,16 @@ function talkToGrandma() {
   return line;
 }
 
+function buyDeepGithubStone() {
+  if (inventory.deepGithubStone) return 'Бабушка: Камень «Глубинный гитхаб» уже у тебя.';
+  if (inventory.coin < 24) return `Бабушка: Камень стоит 24 монеты. У тебя пока ${inventory.coin}.`;
+  inventory.coin -= 24;
+  inventory.deepGithubStone = 1;
+  saveProgress();
+  updateWallet();
+  return 'Бабушка: Возьми камень «Глубинный гитхаб». Используй его на крыше башни.';
+}
+
 function poseGrandma(face, t, attention) {
   zb.fill(-1e9);
   mb.fill(0);
