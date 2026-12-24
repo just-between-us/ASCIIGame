@@ -278,21 +278,16 @@ function readLevelMap(level) {
         else objects.push({ ...prop });
       }
     }
-    let chestMapChanged = false;
+    let villagePropsChanged = false;
     for (const prop of VILLAGE_PROPS) {
-      if (prop.t !== CHEST) {
-        if (version < 11 && !objects.some((object) => object.id === prop.id))
-          objects.push({ ...prop });
-        continue;
-      }
-      const matchingChests = objects.filter(
+      const matchingObjects = objects.filter(
         (object) =>
           (prop.id && object.id === prop.id) ||
           (object.t === prop.t &&
             Number(object.x) === Number(prop.x) &&
             Number(object.y) === Number(prop.y))
       );
-      if (matchingChests.length !== 1) chestMapChanged = true;
+      if (matchingObjects.length !== 1) villagePropsChanged = true;
       for (let i = objects.length - 1; i >= 0; i--) {
         const object = objects[i];
         const sameId = prop.id && object.id === prop.id;
@@ -304,8 +299,8 @@ function readLevelMap(level) {
       }
       objects.push({ ...prop });
     }
-    if (version < 11 || movedForge || chestMapChanged)
-      writeLevelSave(key, { version: 11, objects, water: waterTiles });
+    if (version < 12 || movedForge || villagePropsChanged)
+      writeLevelSave(key, { version: 12, objects, water: waterTiles });
   }
   return { objects, water: waterTiles };
 }
@@ -335,7 +330,7 @@ function readAreaMap(level, area) {
 const map = readAreaMap(currentLevel, currentArea);
 const water = new Set(map.water);
 const save = () =>
-  writeLevelSave(areaMapKey(), { version: 11, objects: map.objects, water: [...water] });
+  writeLevelSave(areaMapKey(), { version: 12, objects: map.objects, water: [...water] });
 
 let initialHero = {
   ...currentArea.spawn,
