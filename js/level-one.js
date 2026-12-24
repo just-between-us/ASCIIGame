@@ -100,11 +100,17 @@ const VILLAGE_PROPS = [
   { t: 1, x: 43, y: 29, treeType: 1, seed: 91003, scale: 0.96, id: 'forge-birch' },
   { t: 1, x: 103, y: 38, treeType: 1, seed: 91007, scale: 0.98, id: 'bakery-birch' },
   { t: 1, x: 122, y: 35, treeType: 0, seed: 91009, scale: 1.05, id: 'bakery-oak' },
+  { t: 1, x: 69, y: 31, treeType: 1, seed: 91015, scale: 0.94, id: 'tower-left-birch' },
   { t: 2, x: 57, y: 57, rockType: 1, seed: 91011, scale: 0.48, id: 'village-rock-west' },
   { t: 2, x: 94, y: 58, rockType: 3, seed: 91013, scale: 0.52, id: 'village-rock-east' },
   { t: CAMPFIRE, x: 82, y: 58, id: 'village-campfire' },
   { t: TORCH, x: 76, y: 55, id: 'village-torch-west' },
   { t: TORCH, x: 88, y: 55, id: 'village-torch-east' },
+  { t: BUSH, x: 29, y: 76, id: 'village-bush-southwest-1' },
+  { t: BUSH, x: 39, y: 82, id: 'village-bush-southwest-2' },
+  { t: BUSH, x: 48, y: 74, id: 'village-bush-southwest-3' },
+  { t: BUSH, x: 57, y: 86, id: 'village-bush-southwest-4' },
+  { t: BUSH, x: 21, y: 88, id: 'village-bush-southwest-5' },
   {
     t: CHEST,
     x: 54,
@@ -299,8 +305,8 @@ function readLevelMap(level) {
       }
       objects.push({ ...prop });
     }
-    if (version < 12 || movedForge || villagePropsChanged)
-      writeLevelSave(key, { version: 12, objects, water: waterTiles });
+    if (version < 13 || movedForge || villagePropsChanged)
+      writeLevelSave(key, { version: 13, objects, water: waterTiles });
   }
   return { objects, water: waterTiles };
 }
@@ -330,7 +336,7 @@ function readAreaMap(level, area) {
 const map = readAreaMap(currentLevel, currentArea);
 const water = new Set(map.water);
 const save = () =>
-  writeLevelSave(areaMapKey(), { version: 12, objects: map.objects, water: [...water] });
+  writeLevelSave(areaMapKey(), { version: 13, objects: map.objects, water: [...water] });
 
 let initialHero = {
   ...currentArea.spawn,
