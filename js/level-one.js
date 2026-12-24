@@ -95,6 +95,25 @@ const VILLAGE_PATHS = [
   }))
 );
 
+const VILLAGE_PROPS = [
+  { t: 1, x: 23, y: 31, treeType: 0, seed: 91001, scale: 1.02, id: 'forge-oak' },
+  { t: 1, x: 43, y: 29, treeType: 1, seed: 91003, scale: 0.96, id: 'forge-birch' },
+  { t: 1, x: 103, y: 38, treeType: 1, seed: 91007, scale: 0.98, id: 'bakery-birch' },
+  { t: 1, x: 122, y: 35, treeType: 0, seed: 91009, scale: 1.05, id: 'bakery-oak' },
+  { t: 2, x: 57, y: 57, rockType: 1, seed: 91011, scale: 0.48, id: 'village-rock-west' },
+  { t: 2, x: 94, y: 58, rockType: 3, seed: 91013, scale: 0.52, id: 'village-rock-east' },
+  { t: CAMPFIRE, x: 82, y: 58, id: 'village-campfire' },
+  { t: TORCH, x: 76, y: 55, id: 'village-torch-west' },
+  { t: TORCH, x: 88, y: 55, id: 'village-torch-east' },
+  {
+    t: CHEST,
+    x: 54,
+    y: 29,
+    id: 'forge-hidden-chest',
+    loot: [{ item: 'coin', amount: 12 }],
+  },
+];
+
 const SECOND_LEVEL = {
   id: 'sunlit-meadow',
   title: 'Уровень 2 · Деревня',
@@ -110,6 +129,7 @@ const SECOND_LEVEL = {
     { t: BAKERY, x: 112, y: 52 },
     { t: TOWER, x: 88, y: 28 },
     ...TOWER_STONES.map((object) => ({ ...object })),
+    ...VILLAGE_PROPS.map((object) => ({ ...object })),
   ],
   butterflies: [
     { x: 33, y: 31, count: 3 },
@@ -258,7 +278,34 @@ function readLevelMap(level) {
         else objects.push({ ...prop });
       }
     }
-    if (version < 9 || movedForge) writeLevelSave(key, { version: 9, objects, water: waterTiles });
+    let chestMapChanged = false;
+    for (const prop of VILLAGE_PROPS) {
+      if (prop.t !== CHEST) {
+        if (version < 11 && !objects.some((object) => object.id === prop.id))
+          objects.push({ ...prop });
+        continue;
+      }
+      const matchingChests = objects.filter(
+        (object) =>
+          (prop.id && object.id === prop.id) ||
+          (object.t === prop.t &&
+            Number(object.x) === Number(prop.x) &&
+            Number(object.y) === Number(prop.y))
+      );
+      if (matchingChests.length !== 1) chestMapChanged = true;
+      for (let i = objects.length - 1; i >= 0; i--) {
+        const object = objects[i];
+        const sameId = prop.id && object.id === prop.id;
+        const samePosition =
+          object.t === prop.t &&
+          Number(object.x) === Number(prop.x) &&
+          Number(object.y) === Number(prop.y);
+        if (sameId || samePosition) objects.splice(i, 1);
+      }
+      objects.push({ ...prop });
+    }
+    if (version < 11 || movedForge || chestMapChanged)
+      writeLevelSave(key, { version: 11, objects, water: waterTiles });
   }
   return { objects, water: waterTiles };
 }
@@ -288,7 +335,7 @@ function readAreaMap(level, area) {
 const map = readAreaMap(currentLevel, currentArea);
 const water = new Set(map.water);
 const save = () =>
-  writeLevelSave(areaMapKey(), { version: 9, objects: map.objects, water: [...water] });
+  writeLevelSave(areaMapKey(), { version: 11, objects: map.objects, water: [...water] });
 
 let initialHero = {
   ...currentArea.spawn,
@@ -307,6 +354,8 @@ const openedChests = new Set(Array.isArray(savedProgress?.opened) ? savedProgres
 const lessonsDone = new Set(Array.isArray(savedProgress?.lessons) ? savedProgress.lessons : []);
 let towerRoofLoreIndex = Math.max(0, Math.min(5, Number(savedProgress?.towerLoreIndex) || 0));
 let grandmaLoreIndex = Math.max(0, Number(savedProgress?.grandmaLoreIndex) || 0);
+let towerResonatorUpgraded = Boolean(savedProgress?.towerResonatorUpgraded);
+let towerResonatorUpgradeFlashUntil = 0;
 const savedTowerRoofReturn = readLevelSave('tower-roof-return');
 let towerRoofReturn =
   Number.isFinite(Number(savedTowerRoofReturn?.x)) &&
@@ -320,6 +369,10 @@ let towerRoofReturn =
 const savedInventory = readLevelSave('inventory');
 const inventory = {
   coin: Math.max(0, Number(savedInventory?.coin ?? savedProgress?.inventory?.coin) || 0),
+  deepGithubStone: Math.max(
+    0,
+    Number(savedInventory?.deepGithubStone ?? savedProgress?.inventory?.deepGithubStone) || 0
+  ),
 };
 let chestSerial = 0,
   runDistance = 0,
@@ -334,6 +387,7 @@ function saveProgress() {
     inventory,
     towerLoreIndex: towerRoofLoreIndex,
     grandmaLoreIndex,
+    towerResonatorUpgraded,
   });
   writeLevelSave('inventory', inventory);
 }
@@ -343,8 +397,11 @@ function resetLevelProgress() {
   lessonsDone.clear();
   for (const item of Object.keys(inventory)) delete inventory[item];
   inventory.coin = 0;
+  inventory.deepGithubStone = 0;
   towerRoofLoreIndex = 0;
   grandmaLoreIndex = 0;
+  towerResonatorUpgraded = false;
+  towerResonatorUpgradeFlashUntil = 0;
   runDistance = 0;
   shownLesson = undefined;
   shownCompleted = false;
@@ -371,6 +428,8 @@ function loadLevel(level) {
   for (const id of Array.isArray(progress?.lessons) ? progress.lessons : []) lessonsDone.add(id);
   towerRoofLoreIndex = Math.max(0, Math.min(5, Number(progress?.towerLoreIndex) || 0));
   grandmaLoreIndex = Math.max(0, Number(progress?.grandmaLoreIndex) || 0);
+  towerResonatorUpgraded = Boolean(progress?.towerResonatorUpgraded);
+  towerResonatorUpgradeFlashUntil = 0;
   initialHero = {
     ...currentArea.spawn,
     phase: 0,
@@ -556,14 +615,45 @@ function interactNearby() {
     interactionMessageUntil = time + 8;
     return true;
   }
-  if (nearbyGrandma(hero.x, hero.y)) interactionMessage = talkToGrandma();
-  else if (nearbySmith(hero.x, hero.y)) interactionMessage = talkToSmith();
+  const grandma = nearbyGrandma(hero.x, hero.y);
+  const smith = nearbySmith(hero.x, hero.y);
+  if (grandma) interactionMessage = talkToGrandma();
+  else if (smith) interactionMessage = talkToSmith(smith);
   else if (nearbyForgeDoor(hero.x, hero.y))
     interactionMessage = 'Внутренняя часть кузни появится позже.';
   else if (nearbyTowerDoor(hero.x, hero.y)) {
     startTowerRoofEntry();
     return true;
   } else return false;
+  interactionMessageUntil = time + 8;
+  return true;
+}
+
+function upgradeTowerResonator() {
+  if (towerResonatorUpgraded) {
+    interactionMessage = 'Резонатор уже усилен камнем «Глубинный гитхаб».';
+  } else if (!inventory.deepGithubStone) {
+    interactionMessage = 'Для усиления нужен камень «Глубинный гитхаб».';
+  } else {
+    inventory.deepGithubStone = 0;
+    towerResonatorUpgraded = true;
+    towerResonatorUpgradeFlashUntil = time + 3;
+    saveProgress();
+    updateWallet();
+    interactionMessage = 'Резонатор усилен. Молнии бьют по крыше.';
+  }
+  interactionMessageUntil = time + 8;
+  return true;
+}
+
+function quickActionNearby() {
+  if (nearbyGrandma(hero.x, hero.y)) {
+    interactionMessage = buyDeepGithubStone();
+  } else if (currentArea === TOWER_ROOF_AREA && nearbyTowerResonator(hero.x, hero.y)) {
+    upgradeTowerResonator();
+  } else {
+    return false;
+  }
   interactionMessageUntil = time + 8;
   return true;
 }
@@ -600,14 +690,18 @@ const lessons = [
 const guidePanel = document.getElementById('level-guide');
 const hintLabel = document.getElementById('level-hint');
 const wallet = document.getElementById('coin-count');
+const deepGithubStone = document.getElementById('deep-github-stone');
 const interactPrompt = document.getElementById('interact-prompt');
 const interactAction = document.getElementById('interact-action');
+const quickActionPrompt = document.getElementById('quick-action-prompt');
+const quickAction = document.getElementById('quick-action');
 let interactionMessage = '',
   interactionMessageUntil = 0;
 
 function updateWallet() {
   wallet.hidden = inventory.coin === 0;
   wallet.querySelector('output').value = inventory.coin;
+  deepGithubStone.hidden = !inventory.deepGithubStone;
 }
 updateWallet();
 
@@ -697,6 +791,19 @@ function updateLevelHUD(t, lesson) {
                       : 'Спуститься по лестнице';
     if (t >= interactionMessageUntil) interactionMessage = '';
   }
+  quickActionPrompt.hidden =
+    edit ||
+    helpOpen ||
+    transitionInProgress ||
+    t < interactionMessageUntil ||
+    (!grandma && !(currentArea === TOWER_ROOF_AREA && roofResonator));
+  if (!quickActionPrompt.hidden) {
+    quickAction.textContent = grandma
+      ? 'Купить «Глубинный гитхаб»'
+      : towerResonatorUpgraded
+        ? 'Резонатор усилен'
+        : 'Усилить резонатор камнем';
+  }
   if (shownLesson !== lesson || shownCompleted !== complete) {
     hintLabel.textContent = complete ? 'Обучение завершено. Продолжить — F' : (lesson?.hint ?? '');
     shownLesson = lesson;
@@ -738,8 +845,11 @@ function startNewGame() {
     lessonsDone.clear();
     for (const key of Object.keys(inventory)) delete inventory[key];
     inventory.coin = 0;
+    inventory.deepGithubStone = 0;
     towerRoofLoreIndex = 0;
     grandmaLoreIndex = 0;
+    towerResonatorUpgraded = false;
+    towerResonatorUpgradeFlashUntil = 0;
     wellThoughtIndex = 0;
     chestSerial = 0;
     runDistance = 0;
@@ -753,9 +863,10 @@ function startNewGame() {
       writeLevelSave(`progress:${level.id}`, {
         opened: [],
         lessons: [],
-        inventory: { coin: 0 },
+        inventory: { coin: 0, deepGithubStone: 0 },
         towerLoreIndex: 0,
         grandmaLoreIndex: 0,
+        towerResonatorUpgraded: false,
       });
     writeLevelSave('inventory', inventory);
     loadLevel(FIRST_LEVEL);

@@ -88,6 +88,18 @@ input {
   color: #f1d58a;
   font-variant-numeric: tabular-nums;
 }
+#deep-github-stone {
+  position: fixed;
+  z-index: 5;
+  top: 52px;
+  right: 12px;
+  padding: 8px 12px;
+  border: 1px solid #495f55;
+  border-radius: 7px;
+  background: #101a17ec;
+  color: #b8d8d5;
+  pointer-events: none;
+}
 #interact-prompt {
   left: 50%;
   bottom: 16px;
@@ -96,6 +108,21 @@ input {
   text-align: center;
   white-space: normal;
   z-index: 1;
+}
+#quick-action-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 58px;
+  z-index: 2;
+  translate: -50% 0;
+  max-width: min(720px, calc(100vw - 24px));
+  padding: 6px 12px;
+  border: 1px solid #495f55;
+  border-radius: 7px;
+  background: #101a17ec;
+  color: #e4efe7;
+  text-align: center;
+  pointer-events: none;
 }
 #stealth-status {
   position: fixed;

@@ -410,6 +410,9 @@ addEventListener('keydown', (e) => {
   } else if (!edit && e.code === 'KeyR') {
     if (!e.repeat) interactNearby();
     e.preventDefault();
+  } else if (!edit && e.code === 'KeyQ') {
+    if (!e.repeat) quickActionNearby();
+    e.preventDefault();
   } else if (
     !edit &&
     (e.code === 'KeyF' || (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)))
