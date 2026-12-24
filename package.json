@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "format": "prettier --write \"**/*.{html,css,js,json}\" --ignore-path .gitignore",
+    "format:check": "prettier --check \"**/*.{html,css,js,json}\" --ignore-path .gitignore"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}
